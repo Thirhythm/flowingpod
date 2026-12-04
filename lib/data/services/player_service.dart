@@ -47,6 +47,15 @@ class BiliAudioService extends BaseAudioHandler
     _restore();
     _volumeLevelingEnabled =
         _prefs.getBool(SettingsRepository.volumeLevelingKey) ?? false;
+    // Restores the persisted effect preferences before the engine warms up, so
+    // the equalizer and loudness enhancer are already active on the first
+    // track instead of only after the settings page has been opened.
+    final effects = SettingsRepository(_prefs).loadAudioEffects();
+    _curve = effects.curve;
+    _preampDecibels = effects.preampDecibels;
+    _equalizerEnabled = effects.equalizerEnabled;
+    _loudnessEnabled = effects.loudnessEnabled;
+    _loudnessGain = effects.loudnessGain;
     // Brings the engine up silently so the equalizer reports its band layout
     // (and any queued band gains can be applied) before anything is played.
     _warmUp = _warmUpEngine();
@@ -540,10 +549,22 @@ class BiliAudioService extends BaseAudioHandler
     }
   }
 
-  /// Applies the stored curve and enable request once the band path is known.
+  /// Applies the stored curve, enable request and loudness settings once the
+  /// band path is known.
   Future<void> _applyEqualizerState() async {
     await _applyBandGains();
     if (_equalizerEnabled) await setEqualizerEnabled(true);
+    await _applyLoudnessState();
+  }
+
+  /// Applies the stored loudness request once the effect pipeline is up.
+  Future<void> _applyLoudnessState() async {
+    try {
+      await setLoudnessGain(_loudnessGain);
+      if (_loudnessEnabled) await setLoudnessEnabled(true);
+    } catch (_) {
+      // A device refusing the loudness enhancer must not fail the band probe.
+    }
   }
 
   /// Engages or bypasses the equalizer without a click.
