@@ -5,6 +5,7 @@ import 'package:flowingpod/core/models/audio_effect_settings.dart';
 import 'package:flowingpod/core/models/bili_audio_quality.dart';
 import 'package:flowingpod/core/models/json_utils.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
+import 'package:flowingpod/core/models/update_check_frequency.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// App preferences that are not tied to a Bilibili session.
@@ -20,6 +21,9 @@ class SettingsRepository {
   static const String volumeLevelingKey = 'settings_volume_leveling_v1';
 
   static const String _downloadDirectoryKey = 'settings_download_directory_v1';
+
+  static const String _updateFrequencyKey = 'settings_update_frequency_v1';
+  static const String _lastUpdateCheckKey = 'settings_last_update_check_v1';
 
   static const String audioCacheLimitKey = 'settings_audio_cache_limit_mb_v1';
 
@@ -75,6 +79,23 @@ class SettingsRepository {
   Future<void> setDownloadDirectory(String? path) => path == null
       ? _prefs.remove(_downloadDirectoryKey)
       : _prefs.setString(_downloadDirectoryKey, path);
+
+  /// How often the release feed is polled for a newer version.
+  UpdateCheckFrequency loadUpdateFrequency() =>
+      UpdateCheckFrequency.fromStorage(_prefs.getString(_updateFrequencyKey));
+
+  Future<void> setUpdateFrequency(UpdateCheckFrequency frequency) =>
+      _prefs.setString(_updateFrequencyKey, frequency.name);
+
+  /// When the release feed was last queried successfully; `null` if never.
+  DateTime? loadLastUpdateCheck() {
+    final millis = _prefs.getInt(_lastUpdateCheckKey);
+    if (millis == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(millis);
+  }
+
+  Future<void> setLastUpdateCheck(DateTime time) =>
+      _prefs.setInt(_lastUpdateCheckKey, time.millisecondsSinceEpoch);
 
   /// Size limit of the playback cache in megabytes.
   int loadAudioCacheLimitMb() =>

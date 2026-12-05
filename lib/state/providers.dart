@@ -9,12 +9,14 @@ import 'package:flowingpod/data/repositories/local_recent_playlists_repository.d
 import 'package:flowingpod/data/repositories/netease_repository.dart';
 import 'package:flowingpod/data/repositories/search_repository.dart';
 import 'package:flowingpod/data/repositories/settings_repository.dart';
+import 'package:flowingpod/data/repositories/update_repository.dart';
 import 'package:flowingpod/data/repositories/video_repository.dart';
 import 'package:flowingpod/data/services/audio_cache.dart';
 import 'package:flowingpod/data/services/audio_effects.dart';
 import 'package:flowingpod/data/services/download_service.dart';
 import 'package:flowingpod/data/services/player_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The three providers below are overridden in `main()` once the asynchronous
@@ -41,6 +43,12 @@ final Provider<BiliAudioService> audioServiceProvider =
     Provider<BiliAudioService>(
       (ref) => throw StateError('audioServiceProvider must be overridden'),
     );
+
+/// Installed package metadata; loaded in `main()` so the version is available
+/// synchronously to the UI and the update check.
+final Provider<PackageInfo> packageInfoProvider = Provider<PackageInfo>(
+  (ref) => throw StateError('packageInfoProvider must be overridden in main()'),
+);
 
 /// Sound-effect surface of the audio service, split out so tests can fake the
 /// engine without constructing a real [BiliAudioService].
@@ -119,3 +127,7 @@ final Provider<SettingsRepository> settingsRepositoryProvider =
     Provider<SettingsRepository>(
       (ref) => SettingsRepository(ref.watch(sharedPreferencesProvider)),
     );
+
+/// Reads the project's GitCode release feed for update checks.
+final Provider<UpdateRepository> updateRepositoryProvider =
+    Provider<UpdateRepository>((ref) => UpdateRepository());

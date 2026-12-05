@@ -3,6 +3,7 @@ import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/play_mode.dart';
 import 'package:flowingpod/core/models/player_state.dart';
 import 'package:flowingpod/core/models/track_source.dart';
+import 'package:flowingpod/core/models/update_check_frequency.dart';
 import 'package:flowingpod/features/search/search_page.dart';
 import 'package:flowingpod/features/shell/app_shell.dart';
 import 'package:flowingpod/state/auth_controller.dart';
@@ -10,11 +11,18 @@ import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/state/providers.dart';
 // Material also exports a `SearchController`, hence the prefix.
 import 'package:flowingpod/state/search_controller.dart' as search;
+import 'package:flowingpod/state/update_controller.dart';
 import 'package:flowingpod/widgets/mini_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Keeps the shell's automatic update check, and its timer, out of this test.
+class _NeverUpdateFrequency extends UpdateFrequencyController {
+  @override
+  UpdateCheckFrequency build() => UpdateCheckFrequency.never;
+}
 
 /// Signed-out session so the page never reaches the network.
 class _SignedOutAuth extends AuthController {
@@ -191,6 +199,7 @@ void main() {
           playbackPositionProvider.overrideWithValue(
             const AsyncValue.data(Duration(seconds: 30)),
           ),
+          updateFrequencyProvider.overrideWith(_NeverUpdateFrequency.new),
         ],
         child: const MaterialApp(home: AppShell()),
       ),

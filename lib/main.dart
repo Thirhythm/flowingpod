@@ -11,6 +11,7 @@ import 'package:flowingpod/data/services/player_service.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
@@ -25,6 +26,7 @@ Future<void> main() async {
   // Restores the cookie jar and prepares the anonymous device identity.
   final client = await BiliClient.create();
   final preferences = await SharedPreferences.getInstance();
+  final packageInfo = await PackageInfo.fromPlatform();
 
   // Shared by the audio service and the UI so a NetEase login is picked up by
   // playback without restarting the app.
@@ -59,6 +61,7 @@ Future<void> main() async {
         biliClientProvider.overrideWithValue(client),
         neteaseClientProvider.overrideWithValue(neteaseClient),
         sharedPreferencesProvider.overrideWithValue(preferences),
+        packageInfoProvider.overrideWithValue(packageInfo),
         audioServiceProvider.overrideWithValue(audioService),
         audioCacheProvider.overrideWithValue(audioCache),
       ],

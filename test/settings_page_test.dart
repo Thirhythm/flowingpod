@@ -15,6 +15,7 @@ import 'package:flowingpod/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Signed-out session, so the account card needs no API access.
@@ -85,6 +86,14 @@ Widget _wrap(SharedPreferences prefs, Widget home) => ProviderScope(
     audioEffectsProvider.overrideWithValue(_effects),
     authControllerProvider.overrideWith(_SignedOutAuth.new),
     neteaseClientProvider.overrideWithValue(_netease),
+    packageInfoProvider.overrideWithValue(
+      PackageInfo(
+        appName: 'FlowingPod',
+        packageName: 'thirhythm.flowingpod',
+        version: '1.4.0',
+        buildNumber: '7',
+      ),
+    ),
   ],
   child: MaterialApp(home: home),
 );
@@ -330,7 +339,7 @@ void main() {
     await tester.pumpWidget(_wrap(prefs, const AboutPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('版本 ${AboutPage.appVersion}'), findsOneWidget);
+    expect(find.text('版本 1.4.0'), findsOneWidget);
     expect(find.text('开发者'), findsOneWidget);
     expect(find.text(AboutPage.developerName), findsOneWidget);
     expect(find.text('开源仓库'), findsOneWidget);
