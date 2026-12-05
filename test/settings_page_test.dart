@@ -4,6 +4,7 @@ import 'package:flowingpod/core/models/equalizer_capabilities.dart';
 import 'package:flowingpod/core/models/equalizer_curve.dart';
 import 'package:flowingpod/core/utils/storage_paths.dart';
 import 'package:flowingpod/data/repositories/settings_repository.dart';
+import 'package:flowingpod/data/services/audio_cache.dart';
 import 'package:flowingpod/data/services/audio_effects.dart';
 import 'package:flowingpod/features/profile/profile_page.dart';
 import 'package:flowingpod/features/settings/about_page.dart';
@@ -48,6 +49,24 @@ class _FakeEffects implements AudioEffects {
   @override
   Future<void> setVolumeLevelingEnabled(bool enabled) async {
     volumeLevelingEnabled = enabled;
+  }
+}
+
+/// Cache that reports in-memory usage, keeping real file I/O out of widget
+/// tests (fake async does not complete dart:io futures).
+class _FakeCache extends AudioCache {
+  _FakeCache(super.prefs, this.usedBytes);
+
+  int usedBytes;
+  bool cleared = false;
+
+  @override
+  Future<int> usage() async => usedBytes;
+
+  @override
+  Future<void> clear() async {
+    cleared = true;
+    usedBytes = 0;
   }
 }
 
@@ -209,6 +228,56 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('/sdcard/Download'), findsOneWidget);
+  });
+
+  testWidgets('the cache limit is shown from the stored preference', (
+    tester,
+  ) async {
+    final prefs = await _freshPrefs();
+    await SettingsRepository(prefs).setAudioCacheLimitMb(512);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          audioEffectsProvider.overrideWithValue(_effects),
+          audioCacheProvider.overrideWithValue(_FakeCache(prefs, 0)),
+        ],
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('最大缓存大小'), findsOneWidget);
+    expect(find.text('512 MB'), findsOneWidget);
+  });
+
+  testWidgets('clearing the cache empties its usage', (tester) async {
+    final prefs = await _freshPrefs();
+    final cache = _FakeCache(prefs, 1024);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          audioEffectsProvider.overrideWithValue(_effects),
+          audioCacheProvider.overrideWithValue(cache),
+        ],
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1.0 KB'), findsOneWidget);
+
+    await tester.tap(find.text('清除'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '清除'));
+    await tester.pumpAndSettle();
+
+    expect(cache.cleared, isTrue);
+    expect(find.text('0 B'), findsOneWidget);
+    expect(find.text('缓存已清除'), findsOneWidget);
   });
 
   testWidgets('the theme dropdown defaults to the system and is persisted', (

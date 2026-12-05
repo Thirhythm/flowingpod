@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:flowingpod/app.dart';
 import 'package:flowingpod/core/api/bili_client.dart';
 import 'package:flowingpod/core/api/netease_client.dart';
 import 'package:flowingpod/data/repositories/netease_repository.dart';
 import 'package:flowingpod/data/repositories/video_repository.dart';
+import 'package:flowingpod/data/services/audio_cache.dart';
 import 'package:flowingpod/data/services/player_service.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +30,8 @@ Future<void> main() async {
   // playback without restarting the app.
   final neteaseClient = await NeteaseClient.create(preferences);
   final neteaseRepository = NeteaseRepository(neteaseClient);
+  final audioCache = AudioCache(preferences);
+  unawaited(audioCache.initialize());
 
   // audio_service must own the player so playback survives in the background
   // and the system notification can control it.
@@ -35,6 +40,7 @@ Future<void> main() async {
       videoRepository: VideoRepository(client),
       neteaseRepository: neteaseRepository,
       preferences: preferences,
+      cache: audioCache,
     ),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'thirhythm.flowingpod.audio',
@@ -54,6 +60,7 @@ Future<void> main() async {
         neteaseClientProvider.overrideWithValue(neteaseClient),
         sharedPreferencesProvider.overrideWithValue(preferences),
         audioServiceProvider.overrideWithValue(audioService),
+        audioCacheProvider.overrideWithValue(audioCache),
       ],
       child: const FlowingPodApp(),
     ),

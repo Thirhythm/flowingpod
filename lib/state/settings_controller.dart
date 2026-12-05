@@ -1,4 +1,5 @@
 import 'package:flowingpod/core/models/app_theme_mode.dart';
+import 'package:flowingpod/core/models/bili_audio_quality.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,6 +101,24 @@ class NeteaseQualityController extends Notifier<NeteaseQuality> {
 
   Future<void> setQuality(NeteaseQuality quality) async {
     await ref.read(settingsRepositoryProvider).setNeteaseQuality(quality);
+    if (ref.mounted) state = quality;
+  }
+}
+
+/// Remembered sound quality for Bilibili streams, applied when a stream is
+/// resolved and shown in the player's quality menu.
+final NotifierProvider<BiliQualityController, BiliAudioQuality>
+biliQualityProvider = NotifierProvider<BiliQualityController, BiliAudioQuality>(
+  BiliQualityController.new,
+);
+
+class BiliQualityController extends Notifier<BiliAudioQuality> {
+  @override
+  BiliAudioQuality build() =>
+      ref.watch(settingsRepositoryProvider).loadBiliQuality();
+
+  Future<void> setQuality(BiliAudioQuality quality) async {
+    await ref.read(settingsRepositoryProvider).setBiliQuality(quality);
     if (ref.mounted) state = quality;
   }
 }

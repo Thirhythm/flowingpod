@@ -1,3 +1,4 @@
+import 'bili_audio_quality.dart';
 import 'json_utils.dart';
 import 'package:flowingpod/core/utils/secure_url.dart';
 
@@ -57,6 +58,27 @@ class PlaybackSource {
   bool get isEmpty => streams.isEmpty;
 
   AudioStream? get best => streams.isEmpty ? null : streams.first;
+
+  /// The stream that best matches [preferred] without exceeding it.
+  ///
+  /// Falls back to the highest level below the preference, and finally to the
+  /// lowest available stream, so playback still works when the requested
+  /// level is missing.
+  AudioStream? pick(BiliAudioQuality preferred) {
+    if (streams.isEmpty) return null;
+    AudioStream? lower;
+    var lowerRank = -1;
+    for (final stream in streams) {
+      final quality = BiliAudioQuality.fromId(stream.qualityId);
+      if (quality == null) continue;
+      if (quality == preferred) return stream;
+      if (quality.index <= preferred.index && quality.index > lowerRank) {
+        lower = stream;
+        lowerRank = quality.index;
+      }
+    }
+    return lower ?? streams.last;
+  }
 
   factory PlaybackSource.fromPlayUrl(Map<String, dynamic> json) {
     final dash = JsonUtils.map(json['dash']);

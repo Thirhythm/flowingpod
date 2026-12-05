@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flowingpod/core/models/app_theme_mode.dart';
 import 'package:flowingpod/core/models/audio_effect_settings.dart';
+import 'package:flowingpod/core/models/bili_audio_quality.dart';
 import 'package:flowingpod/core/models/json_utils.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,13 @@ class SettingsRepository {
   static const String volumeLevelingKey = 'settings_volume_leveling_v1';
 
   static const String _downloadDirectoryKey = 'settings_download_directory_v1';
+
+  static const String audioCacheLimitKey = 'settings_audio_cache_limit_mb_v1';
+
+  /// Bounds and default of the playback cache, in megabytes.
+  static const int defaultAudioCacheLimitMb = 1024;
+  static const int minAudioCacheLimitMb = 128;
+  static const int maxAudioCacheLimitMb = 4096;
 
   final SharedPreferences _prefs;
 
@@ -68,10 +76,25 @@ class SettingsRepository {
       ? _prefs.remove(_downloadDirectoryKey)
       : _prefs.setString(_downloadDirectoryKey, path);
 
+  /// Size limit of the playback cache in megabytes.
+  int loadAudioCacheLimitMb() =>
+      _prefs.getInt(audioCacheLimitKey) ?? defaultAudioCacheLimitMb;
+
+  Future<void> setAudioCacheLimitMb(int megabytes) =>
+      _prefs.setInt(audioCacheLimitKey, megabytes);
+
   /// Sound quality to request for NetEase songs.
   NeteaseQuality loadNeteaseQuality() =>
       NeteaseQuality.fromStorage(_prefs.getString(NeteaseQuality.storageKey));
 
   Future<void> setNeteaseQuality(NeteaseQuality quality) =>
       _prefs.setString(NeteaseQuality.storageKey, quality.name);
+
+  /// Preferred sound quality for Bilibili streams.
+  BiliAudioQuality loadBiliQuality() => BiliAudioQuality.fromStorage(
+    _prefs.getString(BiliAudioQuality.storageKey),
+  );
+
+  Future<void> setBiliQuality(BiliAudioQuality quality) =>
+      _prefs.setString(BiliAudioQuality.storageKey, quality.name);
 }

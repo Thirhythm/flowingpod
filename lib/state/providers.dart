@@ -10,6 +10,7 @@ import 'package:flowingpod/data/repositories/netease_repository.dart';
 import 'package:flowingpod/data/repositories/search_repository.dart';
 import 'package:flowingpod/data/repositories/settings_repository.dart';
 import 'package:flowingpod/data/repositories/video_repository.dart';
+import 'package:flowingpod/data/services/audio_cache.dart';
 import 'package:flowingpod/data/services/audio_effects.dart';
 import 'package:flowingpod/data/services/download_service.dart';
 import 'package:flowingpod/data/services/player_service.dart';
@@ -86,6 +87,11 @@ final Provider<DownloadService> downloadServiceProvider =
         ref.watch(neteaseRepositoryProvider),
       ),
     );
+
+/// Playback cache shared by the audio service and the settings page.
+final Provider<AudioCache> audioCacheProvider = Provider<AudioCache>(
+  (ref) => AudioCache(ref.watch(sharedPreferencesProvider)),
+);
 
 /// On-device play history, used while no Bilibili session is active.
 final Provider<LocalHistoryRepository> localHistoryRepositoryProvider =

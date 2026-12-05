@@ -22,6 +22,23 @@ abstract final class Formatters {
     return '$value';
   }
 
+  /// File size such as `512 B`, `12.3 MB` or `1.0 GB`.
+  static String bytes(int value) {
+    const kilobyte = 1024;
+    const megabyte = kilobyte * 1024;
+    const gigabyte = megabyte * 1024;
+    if (value >= gigabyte) {
+      return '${(value / gigabyte).toStringAsFixed(1)} GB';
+    }
+    if (value >= megabyte) {
+      return '${(value / megabyte).toStringAsFixed(1)} MB';
+    }
+    if (value >= kilobyte) {
+      return '${(value / kilobyte).toStringAsFixed(1)} KB';
+    }
+    return '$value B';
+  }
+
   /// Relative time such as `刚刚`, `3分钟前`, `2天前`.
   static String relativeTime(DateTime time) {
     final now = DateTime.now();

@@ -33,6 +33,16 @@ void main() {
     });
   });
 
+  group('Formatters.bytes', () {
+    test('scales through KB, MB and GB', () {
+      expect(Formatters.bytes(0), '0 B');
+      expect(Formatters.bytes(1023), '1023 B');
+      expect(Formatters.bytes(1536), '1.5 KB');
+      expect(Formatters.bytes(12 * 1024 * 1024), '12.0 MB');
+      expect(Formatters.bytes(3 * 1024 * 1024 * 1024), '3.0 GB');
+    });
+  });
+
   group('TextUtils.stripHtml', () {
     test('removes search highlight markup and entities', () {
       expect(

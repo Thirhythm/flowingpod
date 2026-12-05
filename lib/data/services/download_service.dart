@@ -5,6 +5,7 @@ import 'package:flowingpod/core/api/bili_client.dart';
 import 'package:flowingpod/core/models/audio_stream.dart';
 import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
+import 'package:flowingpod/core/utils/local_media.dart';
 import 'package:flowingpod/core/utils/storage_paths.dart';
 import 'package:flowingpod/data/repositories/netease_repository.dart';
 import 'package:flowingpod/data/repositories/video_repository.dart';
@@ -43,14 +44,7 @@ class DownloadService {
     'Referer': 'https://music.163.com/',
   };
 
-  static const Set<String> _knownExtensions = {
-    'aac',
-    'flac',
-    'm4a',
-    'mp3',
-    'ogg',
-    'wav',
-  };
+  static const Set<String> _knownExtensions = LocalMedia.extensions;
 
   final VideoRepository _videoRepository;
   final NeteaseRepository _neteaseRepository;
@@ -179,12 +173,7 @@ class DownloadService {
     MediaTrack track,
     String extension,
   ) async {
-    final base = _sanitize(
-      [track.artist, track.title]
-          .where((part) => part.trim().isNotEmpty)
-          .join(' - '),
-    );
-    final stem = base.isEmpty ? '未知歌曲' : base;
+    final stem = LocalMedia.fileStem(track);
     var candidate = File(
       '${folder.path}${Platform.pathSeparator}$stem.$extension',
     );
@@ -196,13 +185,6 @@ class DownloadService {
       index++;
     }
     return candidate;
-  }
-
-  String _sanitize(String name) {
-    final cleaned = name
-        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_')
-        .trim();
-    return cleaned.length <= 120 ? cleaned : cleaned.substring(0, 120);
   }
 }
 

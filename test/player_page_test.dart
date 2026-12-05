@@ -147,21 +147,20 @@ void main() {
     expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
   });
 
-  testWidgets('a NetEase song offers the sound quality picker', (
-    tester,
-  ) async {
+  testWidgets('a NetEase song offers the sound quality picker', (tester) async {
     await _pumpPlayer(tester, player: _FakeNeteasePlayer.new);
 
     expect(find.byIcon(Icons.high_quality_rounded), findsOneWidget);
     expect(find.text('极高'), findsOneWidget);
   });
 
-  testWidgets('a Bilibili track hides the sound quality picker', (
+  testWidgets('a Bilibili track offers the sound quality picker', (
     tester,
   ) async {
     await _pumpPlayer(tester);
 
-    expect(find.byIcon(Icons.high_quality_rounded), findsNothing);
+    expect(find.byIcon(Icons.high_quality_rounded), findsOneWidget);
+    expect(find.text('192K'), findsOneWidget);
   });
 
   testWidgets('the download action sits right of the quality picker', (

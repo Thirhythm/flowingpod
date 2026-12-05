@@ -9,6 +9,7 @@ import 'package:flowingpod/state/library_controllers.dart';
 import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:flowingpod/state/settings_controller.dart';
+import 'package:flowingpod/widgets/bili_quality_sheet.dart';
 import 'package:flowingpod/widgets/cover_image.dart';
 import 'package:flowingpod/widgets/favorite_sheet.dart';
 import 'package:flowingpod/widgets/marquee_text.dart';
@@ -122,8 +123,8 @@ class PlayerPage extends ConsumerWidget {
 }
 
 /// Secondary actions shown right above the progress bar: the equalizer with
-/// the download action next to it, the favourite toggle and, for NetEase
-/// songs, the sound-quality picker.
+/// the download action next to it, the favourite toggle and the sound-quality
+/// picker of whichever service the entry comes from.
 class _PlayerActionBar extends ConsumerStatefulWidget {
   const _PlayerActionBar({required this.track});
 
@@ -181,15 +182,12 @@ class _PlayerActionBarState extends ConsumerState<_PlayerActionBar> {
   Widget build(BuildContext context) {
     final track = widget.track;
     final favoured = ref.watch(trackFavouredProvider(track));
-    final quality = ref.watch(neteaseQualityProvider);
+    final neteaseQuality = ref.watch(neteaseQualityProvider);
+    final biliQuality = ref.watch(biliQualityProvider);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
-        // NetEase songs split the actions, Bilibili entries keep the lone
-        // group next to the edge.
-        mainAxisAlignment: track.isNetease
-            ? MainAxisAlignment.spaceBetween
-            : MainAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -199,7 +197,13 @@ class _PlayerActionBarState extends ConsumerState<_PlayerActionBar> {
                   onPressed: () =>
                       NeteaseQualitySheet.show(context, track: track),
                   icon: const Icon(Icons.high_quality_rounded, size: 20),
-                  label: Text(quality.label),
+                  label: Text(neteaseQuality.label),
+                )
+              else
+                TextButton.icon(
+                  onPressed: () => BiliQualitySheet.show(context),
+                  icon: const Icon(Icons.high_quality_rounded, size: 20),
+                  label: Text(biliQuality.label),
                 ),
             ],
           ),

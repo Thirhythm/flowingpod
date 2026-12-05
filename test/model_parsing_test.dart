@@ -1,4 +1,5 @@
 import 'package:flowingpod/core/models/audio_stream.dart';
+import 'package:flowingpod/core/models/bili_audio_quality.dart';
 import 'package:flowingpod/core/models/history_entry.dart';
 import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
@@ -173,6 +174,85 @@ void main() {
       expect(source.best!.qualityLabel, '192K');
       expect(source.best!.backupUrls, ['https://backup/high.m4s']);
       expect(source.duration, const Duration(seconds: 60));
+    });
+
+    test('picks the highest stream at or below the preferred level', () {
+      final source = PlaybackSource.fromPlayUrl({
+        'dash': {
+          'audio': [
+            {
+              'id': 30216,
+              'baseUrl': 'https://cdn/64.m4s',
+              'bandwidth': 64000,
+              'mimeType': 'audio/mp4',
+            },
+            {
+              'id': 30232,
+              'baseUrl': 'https://cdn/132.m4s',
+              'bandwidth': 132000,
+              'mimeType': 'audio/mp4',
+            },
+            {
+              'id': 30280,
+              'baseUrl': 'https://cdn/192.m4s',
+              'bandwidth': 192000,
+              'mimeType': 'audio/mp4',
+            },
+          ],
+          'flac': {
+            'audio': {
+              'id': 30251,
+              'baseUrl': 'https://cdn/hires.flac',
+              'bandwidth': 1200000,
+              'mimeType': 'audio/flac',
+            },
+          },
+        },
+      });
+
+      expect(source.pick(BiliAudioQuality.k64)!.qualityId, 30216);
+      expect(source.pick(BiliAudioQuality.k192)!.qualityId, 30280);
+      expect(source.pick(BiliAudioQuality.hires)!.qualityId, 30251);
+    });
+
+    test('falls below the preference when that level is missing', () {
+      final source = PlaybackSource.fromPlayUrl({
+        'dash': {
+          'audio': [
+            {
+              'id': 30216,
+              'baseUrl': 'https://cdn/64.m4s',
+              'bandwidth': 64000,
+              'mimeType': 'audio/mp4',
+            },
+            {
+              'id': 30280,
+              'baseUrl': 'https://cdn/192.m4s',
+              'bandwidth': 192000,
+              'mimeType': 'audio/mp4',
+            },
+          ],
+        },
+      });
+
+      expect(source.pick(BiliAudioQuality.k132)!.qualityId, 30216);
+    });
+
+    test('falls back to the lowest stream when none is below', () {
+      final source = PlaybackSource.fromPlayUrl({
+        'dash': {
+          'audio': [
+            {
+              'id': 30280,
+              'baseUrl': 'https://cdn/192.m4s',
+              'bandwidth': 192000,
+              'mimeType': 'audio/mp4',
+            },
+          ],
+        },
+      });
+
+      expect(source.pick(BiliAudioQuality.k64)!.qualityId, 30280);
     });
 
     test('reads the legacy durl fallback', () {

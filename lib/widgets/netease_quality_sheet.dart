@@ -74,7 +74,7 @@ class _NeteaseQualitySheetState extends ConsumerState<NeteaseQualitySheet> {
     final previous = ref.read(neteaseQualityProvider);
     await ref.read(neteaseQualityProvider.notifier).setQuality(quality);
     if (quality != previous) {
-      unawaited(ref.read(playerStateProvider.notifier).reloadForNeteaseQuality());
+      unawaited(ref.read(playerStateProvider.notifier).reloadForQuality());
     }
     if (mounted) Navigator.of(context).pop();
   }

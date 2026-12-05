@@ -24,6 +24,7 @@ dependencies:
   just_audio: ^0.10.6
   marquee: ^2.3.0
   material_ui: ^1.8.0
+  path_provider: ^2.1.6
   pointycastle: ^4.0.0
   qr_flutter: ^4.1.0
   shared_preferences: ^2.5.5
