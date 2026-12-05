@@ -11,7 +11,7 @@ class AboutPage extends ConsumerWidget {
 
   static const String developerName = 'Thirhythm';
   static const String developerUrl = 'https://github.com/Thirhythm';
-  static const String repositoryUrl = 'https://gitcode.com/Thirhythm/flowingpod';
+  static const String repositoryUrl = 'https://github.com/Thirhythm/flowingpod';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -85,8 +85,8 @@ class AboutPage extends ConsumerWidget {
           _LinkTile(
             icon: Icons.code_rounded,
             title: '开源仓库',
-            subtitle: 'https://github.com/Thirhythm/flowingpod',
-            url: 'https://github.com/Thirhythm/flowingpod',
+            subtitle: repositoryUrl,
+            url: repositoryUrl,
           ),
         ],
       ),

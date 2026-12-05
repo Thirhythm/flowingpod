@@ -90,7 +90,7 @@ Widget _wrap(SharedPreferences prefs, Widget home) => ProviderScope(
       PackageInfo(
         appName: 'FlowingPod',
         packageName: 'thirhythm.flowingpod',
-        version: '1.4.0',
+        version: '1.4.2',
         buildNumber: '7',
       ),
     ),
@@ -339,11 +339,11 @@ void main() {
     await tester.pumpWidget(_wrap(prefs, const AboutPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('版本 1.4.0'), findsOneWidget);
+    expect(find.text('版本 1.4.2'), findsOneWidget);
     expect(find.text('开发者'), findsOneWidget);
     expect(find.text(AboutPage.developerName), findsOneWidget);
     expect(find.text('开源仓库'), findsOneWidget);
-    expect(find.text(AboutPage.repositoryUrl), findsOneWidget);
+    expect(find.text('https://github.com/Thirhythm/flowingpod'), findsOneWidget);
     // Both the developer and the repository open a browser.
     expect(find.byIcon(Icons.open_in_new_rounded), findsNWidgets(2));
   });

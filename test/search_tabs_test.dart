@@ -1,8 +1,10 @@
 import 'package:flowingpod/core/api/netease_client.dart';
 import 'package:flowingpod/core/models/media_track.dart';
+import 'package:flowingpod/core/models/player_state.dart';
 import 'package:flowingpod/core/models/track_source.dart';
 import 'package:flowingpod/data/repositories/netease_repository.dart';
 import 'package:flowingpod/features/search/search_page.dart';
+import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:flowingpod/state/search_controller.dart' as search;
 import 'package:material_ui/material_ui.dart';
@@ -44,9 +46,16 @@ class _FakeNetease extends NeteaseRepository {
   Future<List<String>> suggest(String keyword) async => ['来自网易云'];
 }
 
+/// Empty queue, so the result tile's current-track lookup stays quiet.
+class _IdlePlayer extends PlayerController {
+  @override
+  PlayerState build() => const PlayerState();
+}
+
 Widget _wrap(Widget home, {search.SearchController Function()? bili}) =>
     ProviderScope(
       overrides: [
+        playerStateProvider.overrideWith(_IdlePlayer.new),
         search
             .searchControllerProvider(TrackSource.bilibili)
             .overrideWith(bili ?? () => _EmptySearch(TrackSource.bilibili)),
