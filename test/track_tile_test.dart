@@ -1,7 +1,7 @@
 import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/track_source.dart';
 import 'package:flowingpod/widgets/track_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 MediaTrack _track({

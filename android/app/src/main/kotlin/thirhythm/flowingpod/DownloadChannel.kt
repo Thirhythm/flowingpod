@@ -1,21 +1,30 @@
 package thirhythm.flowingpod
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.util.HashMap
 
 /**
  * Starts background downloads and manages the notification permission their
  * progress display needs.
  */
-class DownloadChannel(private val activity: Activity) {
+class DownloadChannel(private val activity: ComponentActivity) {
     private var notificationResult: MethodChannel.Result? = null
+
+    private val notificationLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        val pending = notificationResult ?: return@registerForActivityResult
+        notificationResult = null
+        pending.success(hasNotificationAccess())
+    }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -23,13 +32,6 @@ class DownloadChannel(private val activity: Activity) {
             "enqueueDownload" -> enqueueDownload(call, result)
             else -> result.notImplemented()
         }
-    }
-
-    fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray) {
-        if (requestCode != REQUEST_NOTIFICATIONS) return
-        val pending = notificationResult ?: return
-        notificationResult = null
-        pending.success(hasNotificationAccess())
     }
 
     private fun hasNotificationAccess(): Boolean =
@@ -47,19 +49,16 @@ class DownloadChannel(private val activity: Activity) {
             return
         }
         notificationResult = result
-        activity.requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            REQUEST_NOTIFICATIONS,
-        )
+        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun enqueueDownload(call: MethodCall, result: MethodChannel.Result) {
         val urls = (call.argument<Any>("urls") as? List<*>)
             ?.mapNotNull { (it as? String)?.takeIf { value -> value.isNotBlank() } }
             .orEmpty()
-        val headers = HashMap<String, String>()
+        val headers = Bundle()
         (call.argument<Any>("headers") as? Map<*, *>)?.forEach { (key, value) ->
-            if (key is String && value is String) headers[key] = value
+            if (key is String && value is String) headers.putString(key, value)
         }
         val filePath = call.argument<String>("filePath")?.takeIf { it.isNotBlank() }
         val title = call.argument<String>("title")?.takeIf { it.isNotBlank() } ?: "音乐下载"
@@ -94,9 +93,5 @@ class DownloadChannel(private val activity: Activity) {
         } catch (error: Exception) {
             result.error("service", error.message, null)
         }
-    }
-
-    private companion object {
-        const val REQUEST_NOTIFICATIONS = 5212
     }
 }

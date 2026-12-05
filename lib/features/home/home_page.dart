@@ -10,7 +10,7 @@ import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/widgets/cover_image.dart';
 import 'package:flowingpod/widgets/track_action_menu.dart';
 import 'package:flowingpod/widgets/track_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Landing page: the playlists played recently plus the six most recently

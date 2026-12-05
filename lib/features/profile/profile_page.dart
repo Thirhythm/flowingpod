@@ -1,7 +1,7 @@
 import 'package:flowingpod/features/settings/settings_page.dart';
 import 'package:flowingpod/widgets/account_card.dart';
 import 'package:flowingpod/widgets/netease_account_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Account overview and the entry point into the settings.

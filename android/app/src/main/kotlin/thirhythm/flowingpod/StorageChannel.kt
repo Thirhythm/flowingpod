@@ -7,8 +7,11 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -21,9 +24,27 @@ import java.io.File
  * The picked directory is resolved to an absolute path because downloads are
  * written with regular file IO.
  */
-class StorageChannel(private val activity: Activity) {
+class StorageChannel(private val activity: ComponentActivity) {
     private var permissionResult: MethodChannel.Result? = null
     private var directoryResult: MethodChannel.Result? = null
+
+    private val accessLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        completePermission()
+    }
+
+    private val legacyPermissionLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        completePermission()
+    }
+
+    private val directoryLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { picked ->
+        completeDirectory(picked.resultCode, picked.data)
+    }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -32,39 +53,6 @@ class StorageChannel(private val activity: Activity) {
             "pickDirectory" -> pickDirectory(result)
             else -> result.notImplemented()
         }
-    }
-
-    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        when (requestCode) {
-            REQUEST_ACCESS -> completePermission()
-            REQUEST_DIRECTORY -> {
-                val result = directoryResult ?: return
-                directoryResult = null
-                if (resultCode != Activity.RESULT_OK) {
-                    result.success(null)
-                    return
-                }
-                val uri = data?.data
-                if (uri == null) {
-                    result.success(null)
-                    return
-                }
-                try {
-                    activity.contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                    )
-                } catch (_: SecurityException) {
-                    // The path below is still usable while all-files access is held.
-                }
-                result.success(treeUriToPath(uri))
-            }
-        }
-    }
-
-    fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray) {
-        if (requestCode == REQUEST_ACCESS) completePermission()
     }
 
     /**
@@ -79,6 +67,30 @@ class StorageChannel(private val activity: Activity) {
         val result = permissionResult ?: return
         permissionResult = null
         result.success(hasAccess())
+    }
+
+    private fun completeDirectory(resultCode: Int, data: Intent?) {
+        val result = directoryResult ?: return
+        directoryResult = null
+        if (resultCode != Activity.RESULT_OK) {
+            result.success(null)
+            return
+        }
+        val uri = data?.data
+        if (uri == null) {
+            result.success(null)
+            return
+        }
+        try {
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: SecurityException) {
+            // The path below is still usable while all-files access is held.
+        }
+        result.success(treeUriToPath(uri))
     }
 
     private fun hasAccess(): Boolean =
@@ -105,22 +117,18 @@ class StorageChannel(private val activity: Activity) {
                 Uri.parse("package:${activity.packageName}"),
             )
             try {
-                activity.startActivityForResult(intent, REQUEST_ACCESS)
+                accessLauncher.launch(intent)
             } catch (_: Exception) {
                 try {
-                    activity.startActivityForResult(
+                    accessLauncher.launch(
                         Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
-                        REQUEST_ACCESS,
                     )
                 } catch (_: Exception) {
                     completePermission()
                 }
             }
         } else {
-            activity.requestPermissions(
-                arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                REQUEST_ACCESS,
-            )
+            legacyPermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
     }
 
@@ -144,7 +152,7 @@ class StorageChannel(private val activity: Activity) {
             }
         }
         try {
-            activity.startActivityForResult(intent, REQUEST_DIRECTORY)
+            directoryLauncher.launch(intent)
         } catch (_: Exception) {
             directoryResult = null
             result.success(null)
@@ -162,13 +170,9 @@ class StorageChannel(private val activity: Activity) {
         val volume = parts.firstOrNull()?.takeIf { it.isNotEmpty() } ?: return null
         val relative = parts.getOrNull(1).orEmpty()
         val root = when (volume) {
-            "primary" -> Environment.getExternalStorageDirectory()
-            "home" -> Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_DOCUMENTS,
-            )
-            "downloads" -> Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_DOWNLOADS,
-            )
+            "primary" -> primaryStorageRoot()
+            "home" -> File(primaryStorageRoot(), Environment.DIRECTORY_DOCUMENTS)
+            "downloads" -> File(primaryStorageRoot(), Environment.DIRECTORY_DOWNLOADS)
             else -> File("/storage/$volume")
         }
         val directory = if (relative.isEmpty()) root else File(root, relative)
@@ -179,8 +183,14 @@ class StorageChannel(private val activity: Activity) {
         }
     }
 
-    private companion object {
-        const val REQUEST_ACCESS = 5210
-        const val REQUEST_DIRECTORY = 5211
+    private fun primaryStorageRoot(): File {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            activity.getSystemService(StorageManager::class.java)
+                ?.primaryStorageVolume?.directory
+                ?.let { return it }
+        }
+        // Android versions below 11 have no public replacement for this lookup.
+        @Suppress("DEPRECATION")
+        return Environment.getExternalStorageDirectory()
     }
 }

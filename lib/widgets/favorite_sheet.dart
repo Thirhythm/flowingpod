@@ -4,7 +4,7 @@ import 'package:flowingpod/core/models/playlist_ref.dart';
 import 'package:flowingpod/core/models/track_source.dart';
 import 'package:flowingpod/state/local_playlists_controller.dart';
 import 'package:flowingpod/widgets/playlist_picker_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Favouriting stores the track in 我喜欢的音乐 and then lets the user pick

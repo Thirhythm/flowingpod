@@ -3,7 +3,7 @@ import 'package:flowingpod/core/utils/formatters.dart';
 import 'package:flowingpod/features/login/login_page.dart';
 import 'package:flowingpod/state/auth_controller.dart';
 import 'package:flowingpod/widgets/user_avatar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Account summary used by the profile page.

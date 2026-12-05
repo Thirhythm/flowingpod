@@ -12,7 +12,7 @@ import 'package:flowingpod/data/services/audio_effects.dart';
 import 'package:flowingpod/features/settings/effects_page.dart';
 import 'package:flowingpod/state/effects_controller.dart';
 import 'package:flowingpod/state/providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

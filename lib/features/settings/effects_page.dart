@@ -6,7 +6,7 @@ import 'package:flowingpod/core/models/equalizer_preset.dart';
 import 'package:flowingpod/core/utils/formatters.dart';
 import 'package:flowingpod/state/effects_controller.dart';
 import 'package:flowingpod/widgets/section_header.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Loudness enhancer gain offered by the UI, in decibels.
@@ -23,7 +23,7 @@ class EffectsPage extends ConsumerWidget {
     final settings = state.settings;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('均衡器 (BETA)')),
+      appBar: AppBar(title: const Text('均衡器')),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
@@ -40,7 +40,7 @@ class EffectsPage extends ConsumerWidget {
             enabled: settings.equalizerEnabled,
             onSelected: controller.selectPreset,
           ),
-          SectionHeader(title: '频段）', action: null),
+          SectionHeader(title: '频段', action: null),
           _ResponseCurve(
             capabilities: state.bandLayout,
             curve: settings.curve,

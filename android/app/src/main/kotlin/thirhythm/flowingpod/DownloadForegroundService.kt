@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import androidx.core.app.NotificationCompat
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -175,12 +176,7 @@ class DownloadForegroundService : Service() {
             if (hasNext) {
                 startNextIfIdle()
             } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    stopForeground(STOP_FOREGROUND_DETACH)
-                } else {
-                    @Suppress("DEPRECATION")
-                    stopForeground(false)
-                }
+                stopForeground(STOP_FOREGROUND_DETACH)
                 stopSelf()
             }
         }
@@ -206,7 +202,7 @@ class DownloadForegroundService : Service() {
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(task.title)
             .setContentText(detail)
-            .setStyle(Notification.BigTextStyle().bigText(detail))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
             .setProgress(100, percent, !known)
             .setOngoing(true)
             .setAutoCancel(false)
@@ -230,31 +226,20 @@ class DownloadForegroundService : Service() {
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle(task.title)
             .setContentText(detail)
-            .setStyle(Notification.BigTextStyle().bigText(detail))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
             .setOngoing(false)
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
             .build()
     }
 
-    private fun baseBuilder(task: DownloadTask): Notification.Builder {
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setForegroundServiceBehavior(
-                Notification.FOREGROUND_SERVICE_IMMEDIATE,
-            )
-        }
-        return builder
+    private fun baseBuilder(task: DownloadTask): NotificationCompat.Builder =
+        NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentIntent(openAppIntent())
             .setSubText(task.subtitle.takeIf { it.isNotBlank() })
-            .setCategory(Notification.CATEGORY_PROGRESS)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-    }
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
     private fun openAppIntent(): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
@@ -311,13 +296,11 @@ private class DownloadTask(
 ) {
     companion object {
         fun from(intent: Intent, notificationId: Int): DownloadTask {
-            @Suppress("DEPRECATION")
-            val rawHeaders = intent.getSerializableExtra(
-                DownloadForegroundService.EXTRA_HEADERS,
-            ) as? Map<*, *>
             val headers = mutableMapOf<String, String>()
-            rawHeaders?.forEach { (key, value) ->
-                if (key is String && value is String) headers[key] = value
+            intent.getBundleExtra(DownloadForegroundService.EXTRA_HEADERS)?.let { bundle ->
+                for (key in bundle.keySet()) {
+                    bundle.getString(key)?.let { headers[key] = it }
+                }
             }
             return DownloadTask(
                 urls = intent.getStringArrayListExtra(

@@ -16,7 +16,7 @@ import 'package:flowingpod/widgets/netease_quality_sheet.dart';
 import 'package:flowingpod/widgets/play_mode_button.dart';
 import 'package:flowingpod/widgets/playlist_sheet.dart';
 import 'package:flowingpod/widgets/storage_permission_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Full screen player: artwork, metadata and playback controls.

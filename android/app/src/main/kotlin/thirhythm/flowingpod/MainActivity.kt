@@ -1,8 +1,7 @@
 package thirhythm.flowingpod
 
-import android.content.Intent
 import android.os.Build
-import com.ryanheise.audioservice.AudioServiceActivity
+import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -11,8 +10,11 @@ import io.flutter.plugin.common.MethodChannel
  * Shares audio_service's FlutterEngine so playback keeps running while the
  * activity is in the background, and hosts the native audio effects the Dart
  * side drives.
+ *
+ * Extends the fragment variant because the storage and download channels use
+ * the Activity Result API, which requires a ComponentActivity host.
  */
-class MainActivity : AudioServiceActivity() {
+class MainActivity : AudioServiceFragmentActivity() {
     private lateinit var storageChannel: StorageChannel
     private lateinit var downloadChannel: DownloadChannel
 
@@ -73,24 +75,9 @@ class MainActivity : AudioServiceActivity() {
         else -> null
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        storageChannel.onActivityResult(requestCode, resultCode, data)
-    }
-
     override fun onResume() {
         super.onResume()
         storageChannel.onResume()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        storageChannel.onRequestPermissionsResult(requestCode, grantResults)
-        downloadChannel.onRequestPermissionsResult(requestCode, grantResults)
     }
 
     private companion object {

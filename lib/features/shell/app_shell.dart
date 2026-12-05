@@ -3,7 +3,7 @@ import 'package:flowingpod/features/library/library_page.dart';
 import 'package:flowingpod/features/profile/profile_page.dart';
 import 'package:flowingpod/features/search/search_page.dart';
 import 'package:flowingpod/widgets/mini_player.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Root navigation: a tab bar at the bottom and the persistent mini player
 /// directly above it.

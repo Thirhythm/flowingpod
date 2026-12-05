@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Titled section separator used by the list based pages.
 class SectionHeader extends StatelessWidget {

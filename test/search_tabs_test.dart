@@ -5,7 +5,7 @@ import 'package:flowingpod/data/repositories/netease_repository.dart';
 import 'package:flowingpod/features/search/search_page.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:flowingpod/state/search_controller.dart' as search;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

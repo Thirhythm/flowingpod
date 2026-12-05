@@ -3,7 +3,7 @@ import 'package:flowingpod/core/utils/storage_paths.dart';
 import 'package:flowingpod/data/services/storage_bridge.dart';
 import 'package:flowingpod/features/settings/about_page.dart';
 import 'package:flowingpod/state/settings_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// App preferences, reachable from 我的.

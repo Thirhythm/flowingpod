@@ -1,5 +1,5 @@
 import 'package:flowingpod/widgets/mini_player.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Page scaffold that keeps the global mini player docked at the bottom, the
 /// same way the app shell does.

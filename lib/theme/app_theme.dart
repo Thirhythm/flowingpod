@@ -1,5 +1,5 @@
 import 'package:flowingpod/core/models/app_theme_mode.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Material 3 theme built around a blue brand seed.
 abstract final class AppTheme {

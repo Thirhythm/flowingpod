@@ -15,7 +15,7 @@ import 'package:flowingpod/state/providers.dart';
 import 'package:flowingpod/widgets/player_scaffold.dart';
 import 'package:flowingpod/widgets/playlist_picker_sheet.dart';
 import 'package:flowingpod/widgets/track_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Data the current playlist exposes, normalised across the three sources.

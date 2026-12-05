@@ -1,6 +1,6 @@
 import 'package:flowingpod/features/player/player_page.dart';
 import 'package:flowingpod/state/settings_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Opens the full screen player when the "点击曲目后自动打开播放器" preference is

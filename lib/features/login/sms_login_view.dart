@@ -1,7 +1,7 @@
 import 'package:flowingpod/data/repositories/auth_repository.dart';
 import 'package:flowingpod/features/login/geetest_view.dart';
 import 'package:flowingpod/state/auth_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Phone verification form: number → geetest → SMS code → login.

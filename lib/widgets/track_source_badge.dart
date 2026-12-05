@@ -1,5 +1,5 @@
 import 'package:flowingpod/core/models/track_source.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Small label telling which service a track comes from.
 class TrackSourceBadge extends StatelessWidget {

@@ -1,6 +1,6 @@
 import 'package:flowingpod/features/library/history_view.dart';
 import 'package:flowingpod/features/library/playlists_tab.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Library tab of the app shell: playlists and the play history.
 ///

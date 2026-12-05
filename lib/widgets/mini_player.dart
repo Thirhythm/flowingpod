@@ -3,7 +3,7 @@ import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/widgets/cover_image.dart';
 import 'package:flowingpod/widgets/marquee_text.dart';
 import 'package:flowingpod/widgets/playlist_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Compact player that stays above the navigation bar on every page.

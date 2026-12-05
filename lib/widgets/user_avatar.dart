@@ -1,6 +1,6 @@
 import 'package:flowingpod/core/utils/image_url.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Circular account avatar with a placeholder for logged-out users.
 class UserAvatar extends StatelessWidget {

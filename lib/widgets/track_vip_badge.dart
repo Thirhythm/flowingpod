@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Small label marking a NetEase song that requires a VIP membership.
 class TrackVipBadge extends StatelessWidget {

@@ -1,5 +1,5 @@
 import 'package:flowingpod/data/services/storage_bridge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Ensures the app may write downloads to shared storage.
 ///
