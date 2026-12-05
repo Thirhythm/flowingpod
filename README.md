@@ -3,7 +3,7 @@
 基于哔哩哔哩和网易云音乐的在线音乐播放器（Flutter / Android）。
 
 > [!NOTE]
-> 应用功能均基于哔哩哔哩官方 API 与本地实现的网易云音乐 weapi 请求开发，不需要部署额外的网易云 API 服务，也不会将用户的数据披露给第三方。
+> 应用功能均基于官方 API 开发，不会将用户的数据披露给第三方。本应用不具备、未来也不会开发绕过平台限制的功能，请合理使用。
 
 ## 功能
 
@@ -23,13 +23,12 @@
 - [x] 音效/均衡器
 - [x] 深色模式
 
-> [!IMPORTANT]
-> 网易云音乐功能通过原生 `weapi` 加密直连官方接口，无需部署额外服务。若网络环境无法访问 `music.163.com`，相关功能将不可用。
-
 > [!WARNING]
 > 若同设备扫码登录失败请确保本应用保持运行，可在登录时激活本应用小窗以保证顺利登录。
 
 ## 技术栈
+
+请使用 Flutter 3.50.1+ 编译此项目
 
 - **状态管理**：[flutter_riverpod](https://pub.dev/packages/flutter_riverpod) 3.x（`Notifier` / `AsyncNotifier`，无代码生成）
 - **网络**：`dio` + 自实现 Cookie Jar（`SharedPreferences` 持久化）+ WBI 签名 + 极验人机验证（`webview_flutter`）
