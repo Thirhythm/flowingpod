@@ -139,4 +139,36 @@ void main() {
 
     expect(_isSelected(tester), isTrue);
   });
+
+  testWidgets('paints its highlight on a material inside the tile', (
+    tester,
+  ) async {
+    final track = _track(source: TrackSource.bilibili);
+    await tester.pumpWidget(_host(track, current: track));
+
+    // The selected colour is drawn on the nearest Material. It has to live
+    // inside the tile so it moves with the row when the surrounding list
+    // reflows; on the page's material it would stay at the stale position.
+    final tileElement = tester.element(find.byType(TrackTile));
+    final listTileElement = tester.element(find.byType(ListTile));
+    Element? material;
+    listTileElement.visitAncestorElements((ancestor) {
+      if (ancestor.widget is Material) {
+        material = ancestor;
+        return false;
+      }
+      return true;
+    });
+    expect(material, isNotNull, reason: 'ListTile 需要一个 Material 祖先');
+
+    var insideTile = false;
+    material!.visitAncestorElements((ancestor) {
+      if (identical(ancestor, tileElement)) {
+        insideTile = true;
+        return false;
+      }
+      return true;
+    });
+    expect(insideTile, isTrue, reason: '选中行的高亮应由行内的 Material 绘制');
+  });
 }

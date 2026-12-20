@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/playlist_ref.dart';
 import 'package:flowingpod/core/models/recent_playlist.dart';
@@ -11,20 +13,21 @@ import 'package:flowingpod/state/netease_auth_controller.dart';
 import 'package:flowingpod/state/personal_fm_controller.dart';
 import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/widgets/cover_image.dart';
+import 'package:flowingpod/widgets/section_header.dart';
 import 'package:flowingpod/widgets/track_action_menu.dart';
 import 'package:flowingpod/widgets/track_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Landing page: the 网易云私人漫游 entry, the playlists played recently plus
-/// the six most recently played tracks.
+/// the nine most recently played tracks, three per page.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('最近播放')),
+      appBar: AppBar(title: const Text('首页')),
       body: RefreshIndicator(
         onRefresh: () => ref.read(authControllerProvider.notifier).refresh(),
         child: ListView(
@@ -201,8 +204,8 @@ class _Glow extends StatelessWidget {
   );
 }
 
-/// Playlists played recently, shown as large cover shortcuts at the top of
-/// 最近播放. Hidden until one has been played from.
+/// Playlists played recently, shown as large cover shortcuts under 最近歌单.
+/// The whole section stays hidden until one has been played from.
 class _RecentPlaylists extends ConsumerWidget {
   const _RecentPlaylists();
 
@@ -214,16 +217,22 @@ class _RecentPlaylists extends ConsumerWidget {
     final playlists = ref.watch(localRecentPlaylistsProvider);
     if (playlists.isEmpty) return const SizedBox.shrink();
     final recent = playlists.take(limit).toList();
-    return SizedBox(
-      height: 168,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        itemCount: recent.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, index) =>
-            _RecentPlaylistCard(playlist: recent[index]),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: '最近歌单'),
+        SizedBox(
+          height: 168,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            itemCount: recent.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) =>
+                _RecentPlaylistCard(playlist: recent[index]),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -314,37 +323,175 @@ class _RecentPlaylistCard extends ConsumerWidget {
 class _RecentPlays extends ConsumerWidget {
   const _RecentPlays();
 
-  /// Home only ever surfaces a short teaser; the full list lives in 媒体库.
-  static const int limit = 6;
+  /// Three pages of three rows; the full list lives in 媒体库.
+  static const int pageSize = 3;
+  static const int pages = 3;
+  static const int limit = pageSize * pages;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(localHistoryProvider);
-    if (history.isEmpty) {
-      return const _EmptyHint('没有播放记录');
-    }
-    final tracks = history.take(limit).toList();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final track in tracks)
-          TrackTile(
-            track: track,
-            onTap: () async {
-              await ref.read(playerStateProvider.notifier).playTrack(track);
-              if (!context.mounted) return;
-              await openPlayerIfEnabled(context, ref);
-            },
-            onLongPress: () => showTrackActions(
-              context,
-              ref,
-              track: track,
-              deleteLabel: '删除',
-              onDelete: () => _confirmRemove(context, ref, track),
-            ),
-          ),
+        const SectionHeader(title: '最近播放'),
+        if (history.isEmpty)
+          const _EmptyHint('没有播放记录')
+        else
+          _RecentPlaysPager(tracks: history.take(limit).toList()),
       ],
     );
   }
+}
+
+/// Horizontally paged list of recently played tracks, three per page.
+///
+/// A page is narrower than the screen and anchored to the left edge, so the
+/// next page peeks in from the right only — never from the left — hinting that
+/// the section can be swiped. Rows are compact: a 56dp cover centred in a 68dp
+/// row with a single-line title.
+class _RecentPlaysPager extends StatefulWidget {
+  const _RecentPlaysPager({required this.tracks});
+
+  final List<MediaTrack> tracks;
+
+  @override
+  State<_RecentPlaysPager> createState() => _RecentPlaysPagerState();
+}
+
+class _RecentPlaysPagerState extends State<_RecentPlaysPager> {
+  /// Fraction of the viewport a page occupies; the remaining strip on the
+  /// right reveals the next page.
+  static const double _viewportFraction = 0.92;
+
+  /// Height of one compact row at the default text scale.
+  static const double _minRowHeight = 68;
+
+  final PageController _controller = PageController(
+    viewportFraction: _viewportFraction,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tracks = widget.tracks;
+    final pageCount = (tracks.length / _RecentPlays.pageSize).ceil();
+    final rowHeight = _rowHeight(context);
+    return SizedBox(
+      height: rowHeight * _RecentPlays.pageSize,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // `PageView` centres each page when it is narrower than the viewport,
+          // which would let the previous page show on the left too. Shifting
+          // every page by that centring inset anchors it to the left edge,
+          // leaving the whole leftover strip on the right for the next page.
+          final inset = constraints.maxWidth * (1 - _viewportFraction) / 2;
+          final shift = Directionality.of(context) == TextDirection.rtl
+              ? inset
+              : -inset;
+          return PageView.builder(
+            controller: _controller,
+            itemCount: pageCount,
+            itemBuilder: (context, page) {
+              final start = page * _RecentPlays.pageSize;
+              final end = math.min(
+                start + _RecentPlays.pageSize,
+                tracks.length,
+              );
+              return Transform.translate(
+                offset: Offset(shift, 0),
+                // Tell the tiles the same height they are given, otherwise
+                // `ListTile` lays its content out for its default 72dp two-line
+                // height and the 68dp slot clips it unevenly. Drop the theme's
+                // vertical tile padding for the same reason: it would shave
+                // the content box unevenly against the fixed slot.
+                child: ListTileTheme.merge(
+                  minTileHeight: rowHeight,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      for (var i = start; i < end; i++)
+                        SizedBox(
+                          height: rowHeight,
+                          child: _RecentTrackTile(track: tracks[i]),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  /// Height of one row at the current text scale: the compact 68dp row, or
+  /// taller when a large text scale needs more room for the single-line title
+  /// and subtitle.
+  double _rowHeight(BuildContext context) {
+    final theme = Theme.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+
+    double lineHeight(TextStyle? style, String sample) {
+      final painter = TextPainter(
+        text: TextSpan(text: sample, style: style),
+        maxLines: 1,
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final titleHeight = lineHeight(theme.textTheme.bodyLarge, '标题');
+    final subtitleHeight = lineHeight(theme.textTheme.bodyMedium, '歌手 · 03:00');
+    // ListTile keeps 8dp above and below its text when it outgrows the
+    // default height.
+    final compact = titleHeight + subtitleHeight + 16;
+    return math.max(_minRowHeight, compact) +
+        theme.visualDensity.baseSizeAdjustment.dy;
+  }
+}
+
+class _RecentTrackTile extends ConsumerWidget {
+  const _RecentTrackTile({required this.track});
+
+  /// Compact cover that leaves 6dp above and below inside a 68dp row.
+  static const double _coverSize = 56;
+  static const double _coverRadius = 4;
+
+  final MediaTrack track;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => TrackTile(
+    track: track,
+    maxLines: 1,
+    leading: CoverImage(
+      url: track.cover,
+      size: _coverSize,
+      radius: _coverRadius,
+    ),
+    onTap: () async {
+      await ref.read(playerStateProvider.notifier).playTrack(track);
+      if (!context.mounted) return;
+      await openPlayerIfEnabled(context, ref);
+    },
+    onLongPress: () => showTrackActions(
+      context,
+      ref,
+      track: track,
+      deleteLabel: '删除',
+      onDelete: () => _confirmRemove(context, ref, track),
+    ),
+  );
 
   /// Asks before dropping a single entry from 最近播放.
   Future<void> _confirmRemove(

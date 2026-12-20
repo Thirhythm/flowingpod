@@ -49,43 +49,49 @@ class TrackTile extends ConsumerWidget {
           playerStateProvider.select((state) => state.currentTrack?.partKey),
         ) ==
         track.partKey;
-    return ListTile(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      selected: isCurrent,
-      selectedTileColor: scheme.primaryContainer.withValues(alpha: 0.35),
-      leading:
-          leading ??
-          (showCover ? CoverImage(url: track.cover, size: 52) : null),
-      title: Text(
-        track.displayTitle,
-        maxLines: maxLines,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
-          color: isCurrent ? scheme.primary : null,
-        ),
-      ),
-      subtitle: Row(
-        children: [
-          if (showSource) ...[
-            TrackSourceBadge(source: track.source),
-            const SizedBox(width: 6),
-          ],
-          if (track.vip) ...[
-            const TrackVipBadge(),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: Text(
-              subtitle ?? _defaultSubtitle(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+    // The row brings its own [Material] so the selected colour is painted on a
+    // material that moves with the tile. Painted on the page's material it
+    // stays at the stale position when the surrounding list reflows.
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        selected: isCurrent,
+        selectedTileColor: scheme.primaryContainer.withValues(alpha: 0.35),
+        leading:
+            leading ??
+            (showCover ? CoverImage(url: track.cover, size: 52) : null),
+        title: Text(
+          track.displayTitle,
+          maxLines: maxLines,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
+            color: isCurrent ? scheme.primary : null,
           ),
-        ],
+        ),
+        subtitle: Row(
+          children: [
+            if (showSource) ...[
+              TrackSourceBadge(source: track.source),
+              const SizedBox(width: 6),
+            ],
+            if (track.vip) ...[
+              const TrackVipBadge(),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                subtitle ?? _defaultSubtitle(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        trailing: trailing,
       ),
-      trailing: trailing,
     );
   }
 
