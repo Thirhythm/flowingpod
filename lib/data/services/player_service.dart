@@ -213,6 +213,9 @@ class BiliAudioService extends BaseAudioHandler
   /// it still holds the silent warm-up source or nothing at all.
   bool _trackLoaded = false;
 
+  /// Whether [_loadCurrent] is loading a source right now.
+  bool _loading = false;
+
   /// Whether the native volume leveling effect should modify the output.
   bool _volumeLevelingEnabled = false;
 
@@ -283,7 +286,10 @@ class BiliAudioService extends BaseAudioHandler
     currentIndex: _currentIndex,
     mode: _mode,
     playing: _player.playing,
-    buffering: _buffering,
+    // Seeking while paused makes the engine buffer the target position; that
+    // is not a wait the user should see, so buffering only counts while a
+    // load is running or playback is meant to be playing.
+    buffering: _buffering && (_loading || _player.playing),
     duration: _duration,
     error: _error,
   );
@@ -304,6 +310,7 @@ class BiliAudioService extends BaseAudioHandler
     bool autoPlay = true,
   }) async {
     _loadToken++;
+    _loading = false;
     _queue = List.of(tracks);
     _currentIndex = _queue.isEmpty
         ? -1
@@ -471,6 +478,7 @@ class BiliAudioService extends BaseAudioHandler
   /// Stops playback and empties the queue.
   Future<void> clearQueue() async {
     _loadToken++;
+    _loading = false;
     await _player.stop();
     _queue = [];
     _shuffleOrder = [];
@@ -912,6 +920,7 @@ class BiliAudioService extends BaseAudioHandler
     if (track == null) return;
 
     final token = ++_loadToken;
+    _loading = true;
     if (resetRetries) _autoRetries = 0;
     // Candidate URLs always describe the entry being loaded, never the
     // previous one, so stall/error recovery cannot act on stale sources.
@@ -1002,6 +1011,8 @@ class BiliAudioService extends BaseAudioHandler
       _buffering = false;
       _error = '播放失败：$error';
       _emit();
+    } finally {
+      if (token == _loadToken) _loading = false;
     }
   }
 

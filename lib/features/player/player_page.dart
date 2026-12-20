@@ -49,7 +49,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final showLyric = _showLyric && track != null && track.isNetease;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('正在播放')),
+      appBar: AppBar(title: const Text('')),
       body: track == null
           ? const Center(child: Text('播放列表为空'))
           : SafeArea(
@@ -83,8 +83,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                                     GestureDetector(
                                       behavior: HitTestBehavior.opaque,
                                       onTap: track.isNetease
-                                          ? () =>
-                                                setState(() => _showLyric = true)
+                                          ? () => setState(
+                                              () => _showLyric = true,
+                                            )
                                           : null,
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
@@ -93,11 +94,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.shadow.withValues(
-                                                alpha: 0.25,
-                                              ),
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .shadow
+                                                  .withValues(alpha: 0.25),
                                               blurRadius: 24,
                                               offset: const Offset(0, 8),
                                             ),
