@@ -9,6 +9,7 @@ import 'package:flowingpod/core/models/netease_playlist.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
 import 'package:flowingpod/core/models/netease_user.dart';
 import 'package:flowingpod/core/models/paged_result.dart';
+import 'package:flowingpod/core/models/song_lyric.dart';
 import 'package:flowingpod/core/models/track_source.dart';
 import 'package:flowingpod/core/utils/secure_url.dart';
 
@@ -50,6 +51,9 @@ class NeteaseRepository {
   /// Highest level a song was observed to support, so opening the quality
   /// sheet again does not probe the API from scratch.
   final Map<int, List<NeteaseQuality>> _qualityCache = {};
+
+  /// Lyrics already fetched, so toggling the lyrics view does not refetch.
+  final Map<int, SongLyric> _lyricCache = {};
 
   bool get isLoggedIn => _client.isLoggedIn;
 
@@ -309,6 +313,25 @@ class NeteaseRepository {
       }
     }
     return const [];
+  }
+
+  Future<SongLyric> fetchLyric(int songId) async {
+    final cached = _lyricCache[songId];
+    if (cached != null) return cached;
+
+    final response = _client.expectOk(
+      await _client.request(
+        NeteaseEndpoints.lyric,
+        data: {'id': songId, 'tv': -1, 'lv': -1, 'rv': -1, 'kv': -1},
+      ),
+      NeteaseEndpoints.lyric,
+    );
+    final lyric = SongLyric.parse(
+      lrc: JsonUtils.string(JsonUtils.map(response['lrc'])['lyric']),
+      translation: JsonUtils.string(JsonUtils.map(response['tlyric'])['lyric']),
+    );
+    _lyricCache[songId] = lyric;
+    return lyric;
   }
 
   Future<void> likeSong(int songId, {required bool like}) async {

@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
+import 'package:flowingpod/core/models/player_state.dart';
 import 'package:flowingpod/core/utils/formatters.dart';
 import 'package:flowingpod/data/services/download_service.dart';
+import 'package:flowingpod/features/player/lyric_view.dart';
 import 'package:flowingpod/features/settings/effects_page.dart';
 import 'package:flowingpod/state/library_controllers.dart';
 import 'package:flowingpod/state/player_controller.dart';
@@ -21,14 +23,30 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Full screen player: artwork, metadata and playback controls.
-class PlayerPage extends ConsumerWidget {
+///
+/// Tapping the artwork of a NetEase song swaps it for the lyrics; tapping the
+/// blank space around the lines brings the artwork back.
+class PlayerPage extends ConsumerStatefulWidget {
   const PlayerPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PlayerPage> createState() => _PlayerPageState();
+}
+
+class _PlayerPageState extends ConsumerState<PlayerPage> {
+  bool _showLyric = false;
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<PlayerState>(playerStateProvider, (previous, next) {
+      if (previous?.currentTrack?.id != next.currentTrack?.id && _showLyric) {
+        setState(() => _showLyric = false);
+      }
+    });
     final state = ref.watch(playerStateProvider);
     final track = state.currentTrack;
     final controller = ref.read(playerStateProvider.notifier);
+    final showLyric = _showLyric && track != null && track.isNetease;
 
     return Scaffold(
       appBar: AppBar(title: const Text('正在播放')),
@@ -37,60 +55,103 @@ class PlayerPage extends ConsumerWidget {
           : SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final artSize = math.min(
-                    constraints.maxWidth - 64,
-                    constraints.maxHeight * 0.42,
+                  final artSize = math.max(
+                    160.0,
+                    math.min(
+                      constraints.maxWidth - 64,
+                      constraints.maxHeight * 0.42,
+                    ),
                   );
                   return Column(
                     children: [
-                      const Spacer(),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Theme.of(context).colorScheme.shadow
-                                  .withValues(alpha: 0.25),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: CoverImage(
-                          url: track.cover,
-                          size: math.max(160, artSize),
-                          radius: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      // Full width so the names can align to the left edge.
-                      SizedBox(
-                        width: double.infinity,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              MarqueeText(
-                                text: track.displayTitle,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(height: 8),
-                              MarqueeText(
-                                text: track.artist,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          switchInCurve: Curves.easeOut,
+                          switchOutCurve: Curves.easeIn,
+                          child: showLyric
+                              ? LyricView(
+                                  key: const ValueKey('lyric'),
+                                  songId: track.songId,
+                                  onExit: () =>
+                                      setState(() => _showLyric = false),
+                                )
+                              : Column(
+                                  key: const ValueKey('cover'),
+                                  children: [
+                                    const Spacer(),
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: track.isNetease
+                                          ? () =>
+                                                setState(() => _showLyric = true)
+                                          : null,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.shadow.withValues(
+                                                alpha: 0.25,
+                                              ),
+                                              blurRadius: 24,
+                                              offset: const Offset(0, 8),
+                                            ),
+                                          ],
+                                        ),
+                                        child: CoverImage(
+                                          url: track.cover,
+                                          size: artSize,
+                                          radius: 16,
+                                        ),
+                                      ),
                                     ),
-                              ),
-                            ],
-                          ),
+                                    const SizedBox(height: 28),
+                                    // Full width so the names can align to the left edge.
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 24,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            MarqueeText(
+                                              text: track.displayTitle,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleLarge
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            MarqueeText(
+                                              text: track.artist,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                  ],
+                                ),
                         ),
                       ),
-                      const Spacer(),
                       if (state.error != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -173,9 +234,8 @@ class _PlayerActionBarState extends ConsumerState<_PlayerActionBar> {
 
     if (!mounted) return;
     setState(() => _downloading = false);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

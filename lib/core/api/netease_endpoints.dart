@@ -26,6 +26,9 @@ abstract final class NeteaseEndpoints {
   static const String songDetail = '/v3/song/detail';
   static const String like = '/radio/like';
 
+  /// Timed lyrics (`lrc`) and their translation (`tlyric`).
+  static const String lyric = '/song/lyric';
+
   // --- Personal FM (私人漫游) ---------------------------------------------
   /// Returns a small batch of songs picked for the signed-in account.
   static const String personalFm = '/v1/radio/get';
