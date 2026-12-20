@@ -12,6 +12,7 @@ import 'package:flowingpod/features/home/home_page.dart';
 import 'package:flowingpod/features/library/playlist_detail_page.dart';
 import 'package:flowingpod/state/auth_controller.dart';
 import 'package:flowingpod/state/library_controllers.dart';
+import 'package:flowingpod/state/netease_auth_controller.dart';
 import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _SignedOutAuth extends AuthController {
   @override
   AuthState build() => const AuthState(initialized: true);
+}
+
+/// Signed-out NetEase session, so the personal FM card needs no API access.
+class _SignedOutNeteaseAuth extends NeteaseAuthController {
+  @override
+  NeteaseAuthState build() => const NeteaseAuthState(initialized: true);
 }
 
 /// An idle queue, so the mini player on the pushed folder page stays quiet and
@@ -95,6 +102,7 @@ Widget _wrap(SharedPreferences prefs, {Widget home = const HomePage()}) =>
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         authControllerProvider.overrideWith(_SignedOutAuth.new),
+        neteaseAuthProvider.overrideWith(_SignedOutNeteaseAuth.new),
         playerStateProvider.overrideWith(_IdlePlayer.new),
         favMediaProvider(_folder.toRef().numericId)
             .overrideWith(() => _FakeFavMedia(_folder.toRef().numericId)),
@@ -147,6 +155,7 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           authControllerProvider.overrideWith(_SignedOutAuth.new),
+          neteaseAuthProvider.overrideWith(_SignedOutNeteaseAuth.new),
           playerStateProvider.overrideWith(_IdlePlayer.new),
           favFoldersProvider.overrideWith(_FakeFolders.new),
           favMediaProvider(

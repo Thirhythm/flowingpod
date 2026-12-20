@@ -327,6 +327,24 @@ class NeteaseRepository {
     );
   }
 
+  // --- Personal FM (私人漫游) ---------------------------------------------
+
+  /// The next batch of the signed-in account's 私人漫游 (personal FM).
+  ///
+  /// The API returns a handful of songs per request (usually three), picked
+  /// from the account's listening taste. Asking again yields the next batch,
+  /// so callers append the result to keep the radio going.
+  Future<List<MediaTrack>> fetchPersonalFm() async {
+    final response = _client.expectOk(
+      await _client.request(NeteaseEndpoints.personalFm, requireLogin: true),
+      NeteaseEndpoints.personalFm,
+    );
+    return [
+      for (final song in JsonUtils.list(response['data']))
+        if (JsonUtils.integer(song['id']) > 0) _toTrack(song),
+    ];
+  }
+
   // --- Playlists ----------------------------------------------------------
 
   Future<List<NeteasePlaylist>> fetchUserPlaylists(int userId) async {

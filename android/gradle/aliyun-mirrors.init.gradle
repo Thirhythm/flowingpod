@@ -1,0 +1,64 @@
+import org.gradle.api.Project
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+import org.gradle.api.initialization.Settings
+import org.gradle.api.initialization.resolve.RepositoriesMode
+
+// Route repository access (including Flutter's included Gradle plugin build) through
+// Aliyun mirrors. Custom repositories such as Flutter's engine Maven repository are kept.
+def mirrorUrls = [
+    'https://maven.aliyun.com/repository/google',
+    'https://maven.aliyun.com/repository/central',
+    'https://maven.aliyun.com/repository/gradle-plugin',
+]
+def officialHosts = [
+    'dl.google.com',
+    'maven.google.com',
+    'repo.maven.apache.org',
+    'repo1.maven.org',
+    'plugins.gradle.org',
+    'jcenter.bintray.com',
+]
+
+def isMirror = { repo ->
+    repo instanceof MavenArtifactRepository &&
+        mirrorUrls.any { mirrorUrl -> repo.url.toString().replaceAll('/+$', '') == mirrorUrl }
+}
+
+def configureRepositories = { repositories ->
+    def stale = repositories.findAll { repo ->
+        repo instanceof MavenArtifactRepository &&
+            (officialHosts.contains(repo.url.host) || isMirror(repo))
+    }
+    stale.each { repositories.remove(it) }
+    mirrorUrls.each { mirrorUrl ->
+        repositories.maven { url = uri(mirrorUrl) }
+    }
+}
+
+def configureProjectRepositories = { Project project, repositories ->
+    // Included builds such as Flutter's Gradle plugin use FAIL_ON_PROJECT_REPOS;
+    // their repositories come from settings.gradle(.kts) and are configured above.
+    if (project.gradle.settings.dependencyResolutionManagement.repositoriesMode.get() !=
+        RepositoriesMode.FAIL_ON_PROJECT_REPOS) {
+        configureRepositories(repositories)
+    }
+}
+
+gradle.beforeSettings { Settings settings ->
+    configureRepositories(settings.pluginManagement.repositories)
+}
+
+gradle.settingsEvaluated { Settings settings ->
+    configureRepositories(settings.dependencyResolutionManagement.repositories)
+    configureRepositories(settings.pluginManagement.repositories)
+}
+
+gradle.beforeProject { Project project ->
+    configureRepositories(project.buildscript.repositories)
+    configureProjectRepositories(project, project.repositories)
+}
+
+gradle.afterProject { Project project ->
+    configureRepositories(project.buildscript.repositories)
+    configureProjectRepositories(project, project.repositories)
+}

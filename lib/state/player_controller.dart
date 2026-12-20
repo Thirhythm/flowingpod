@@ -67,6 +67,12 @@ class PlayerController extends Notifier<PlayerState> {
     unawaited(_service.setQueue(tracks, startIndex: startIndex));
   }
 
+  /// Appends [tracks] to the end of the current queue without interrupting
+  /// what is playing. 私人漫游 uses this to keep the radio going with the next
+  /// batch fetched ahead of the queue running out.
+  Future<void> appendTracks(List<MediaTrack> tracks) =>
+      _service.appendToQueue(tracks);
+
   /// Plays one track directly after the current entry.
   ///
   /// The track is inserted behind the one playing now and starts right away; a

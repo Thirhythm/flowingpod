@@ -337,6 +337,27 @@ class BiliAudioService extends BaseAudioHandler
     }
   }
 
+  /// Appends [tracks] to the end of the queue without touching the entry that
+  /// is playing (or paused). With an empty queue it behaves like [setQueue].
+  ///
+  /// 私人漫游 fetches its next batch ahead of time and hands it over here, so
+  /// auto-advancing continues without a gap. Entries already queued are
+  /// skipped, and the shuffle order is rebuilt so the new songs take part in
+  /// every play mode.
+  Future<void> appendToQueue(List<MediaTrack> tracks) async {
+    final fresh = planAppendTracks(_queue, tracks);
+    if (fresh.isEmpty) return;
+    if (_queue.isEmpty) {
+      await setQueue(fresh);
+      return;
+    }
+    _queue = [..._queue, ...fresh];
+    _rebuildShuffleOrder(lead: _currentIndex >= 0 ? _currentIndex : null);
+    _broadcastQueue();
+    unawaited(_persistQueue());
+    _emit();
+  }
+
   /// Plays the queue entry at [index] (user initiated).
   Future<void> playAt(int index) async {
     if (index < 0 || index >= _queue.length) return;
@@ -1653,6 +1674,22 @@ class BiliAudioService extends BaseAudioHandler
 
 /// Reordered queue together with the index the current entry ends up at.
 typedef PlayNextPlan = ({List<MediaTrack> queue, int currentIndex});
+
+/// The part of [tracks] that is not queued yet, in order.
+///
+/// Entries are matched by [MediaTrack.partKey], like [planPlayNext], and
+/// repeats inside [tracks] itself are dropped as well. The result is meant to
+/// be appended to [queue], leaving the entry playing untouched.
+List<MediaTrack> planAppendTracks(
+  List<MediaTrack> queue,
+  Iterable<MediaTrack> tracks,
+) {
+  final known = {for (final track in queue) track.partKey};
+  return [
+    for (final track in tracks)
+      if (known.add(track.partKey)) track,
+  ];
+}
 
 /// Rewrites [queue] so the entry [track] plays directly after the entry at
 /// [currentIndex], moving it there when the queue already holds that video

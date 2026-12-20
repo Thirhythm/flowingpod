@@ -2,10 +2,13 @@ import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/playlist_ref.dart';
 import 'package:flowingpod/core/models/recent_playlist.dart';
 import 'package:flowingpod/features/library/playlist_detail_page.dart';
+import 'package:flowingpod/features/login/netease_login_page.dart';
 import 'package:flowingpod/features/player/player_navigation.dart';
 import 'package:flowingpod/state/auth_controller.dart';
 import 'package:flowingpod/state/local_history_controller.dart';
 import 'package:flowingpod/state/local_recent_playlists_controller.dart';
+import 'package:flowingpod/state/netease_auth_controller.dart';
+import 'package:flowingpod/state/personal_fm_controller.dart';
 import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/widgets/cover_image.dart';
 import 'package:flowingpod/widgets/track_action_menu.dart';
@@ -13,8 +16,8 @@ import 'package:flowingpod/widgets/track_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Landing page: the playlists played recently plus the six most recently
-/// played tracks.
+/// Landing page: the 网易云私人漫游 entry, the playlists played recently plus
+/// the six most recently played tracks.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -28,6 +31,7 @@ class HomePage extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 24),
           children: const [
+            _NeteasePersonalFmCard(),
             _RecentPlaylists(),
             _RecentPlays(),
           ],
@@ -35,6 +39,166 @@ class HomePage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Large entry to 网易云私人漫游 at the very top of the home page.
+///
+/// Tapping it starts a radio session while signed in to NetEase; while signed
+/// out it leads to the NetEase login page instead. The radio keeps fetching
+/// further batches as it plays, so the queue never loops back to the songs
+/// that already played.
+class _NeteasePersonalFmCard extends ConsumerWidget {
+  const _NeteasePersonalFmCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final gradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        scheme.primary,
+        Color.lerp(scheme.primary, scheme.onPrimary, 0.06)!,
+        Color.lerp(scheme.primary, scheme.onPrimary, 0.12)!,
+      ],
+    );
+    final foreground = scheme.onPrimary;
+    final initialized = ref.watch(
+      neteaseAuthProvider.select((state) => state.initialized),
+    );
+    final fm = ref.watch(personalFmProvider);
+    final busy = fm.starting;
+    final enabled = initialized && !busy;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: '私人漫游',
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(gradient: gradient),
+            child: InkWell(
+              onTap: enabled ? () => _open(context, ref) : null,
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: -48,
+                    right: -34,
+                    child: _Glow(size: 176, color: foreground),
+                  ),
+                  Positioned(
+                    bottom: -70,
+                    right: 68,
+                    child: _Glow(size: 132, color: foreground),
+                  ),
+                  Positioned(
+                    right: 6,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      child: Icon(
+                        Icons.headphones_rounded,
+                        size: 88,
+                        color: foreground.withValues(alpha: 0.15),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '私人漫游',
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 66),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: foreground,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: busy
+                                ? SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: scheme.primary,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 18,
+                                    color: scheme.primary,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    final auth = ref.read(neteaseAuthProvider);
+    if (!auth.initialized) return;
+    if (!auth.isLoggedIn) {
+      ref.read(neteaseSmsProvider.notifier).reset();
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const NeteaseLoginPage()));
+      return;
+    }
+    final started = await ref.read(personalFmProvider.notifier).start();
+    if (!context.mounted) return;
+    if (!started) {
+      final error = ref.read(personalFmProvider).error;
+      if (error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error), duration: const Duration(seconds: 3)),
+        );
+      }
+      return;
+    }
+    await openPlayerIfEnabled(context, ref);
+  }
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: color.withValues(alpha: 0.07),
+    ),
+  );
 }
 
 /// Playlists played recently, shown as large cover shortcuts at the top of

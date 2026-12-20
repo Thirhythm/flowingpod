@@ -26,6 +26,10 @@ abstract final class NeteaseEndpoints {
   static const String songDetail = '/v3/song/detail';
   static const String like = '/radio/like';
 
+  // --- Personal FM (私人漫游) ---------------------------------------------
+  /// Returns a small batch of songs picked for the signed-in account.
+  static const String personalFm = '/v1/radio/get';
+
   // --- Playlists ----------------------------------------------------------
   static const String userPlaylist = '/user/playlist';
   static const String playlistCreate = '/playlist/create';
