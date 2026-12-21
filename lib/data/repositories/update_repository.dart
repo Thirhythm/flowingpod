@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flowingpod/core/api/api_exception.dart';
+import 'package:flowingpod/core/api/bili_client.dart';
 import 'package:flowingpod/core/api/gitcode_endpoints.dart';
 import 'package:flowingpod/core/models/app_update.dart';
 import 'package:flowingpod/core/models/json_utils.dart';
@@ -15,6 +16,7 @@ class UpdateRepository {
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 20),
               responseType: ResponseType.json,
+              headers: {'User-Agent': BiliClient.userAgent},
             ),
           );
 
@@ -66,6 +68,13 @@ class UpdateRepository {
         return '网络连接超时，请稍后重试';
       case DioExceptionType.connectionError:
         return '网络连接失败，请检查网络后重试';
+      case DioExceptionType.badResponse:
+        final status = error.response?.statusCode;
+        if (status == 429) return '请求过于频繁，请稍后重试';
+        if (status != null && status >= 500) return '更新服务暂时不可用，请稍后重试';
+        return status == null
+            ? '检查更新失败，请稍后重试'
+            : '检查更新失败（HTTP $status），请稍后重试';
       default:
         return '检查更新失败，请稍后重试';
     }
