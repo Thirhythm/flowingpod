@@ -52,9 +52,12 @@ class _IdlePlayer extends PlayerController {
   PlayerState build() => const PlayerState();
 }
 
+late SharedPreferences _prefs;
+
 Widget _wrap(Widget home, {search.SearchController Function()? bili}) =>
     ProviderScope(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(_prefs),
         playerStateProvider.overrideWith(_IdlePlayer.new),
         search
             .searchControllerProvider(TrackSource.bilibili)
@@ -64,6 +67,11 @@ Widget _wrap(Widget home, {search.SearchController Function()? bili}) =>
     );
 
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+
   testWidgets('source tabs stay hidden until results are displayed', (
     tester,
   ) async {
@@ -96,6 +104,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           neteaseRepositoryProvider.overrideWithValue(
             _FakeNetease(await NeteaseClient.create(prefs)),
           ),

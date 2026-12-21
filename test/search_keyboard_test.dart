@@ -66,9 +66,11 @@ class _FailedSearch extends search.SearchController {
 
 /// Signed-out NetEase client, so the shell's profile tab needs no network.
 late NeteaseClient _netease;
+late SharedPreferences _prefs;
 
 Widget _host() => ProviderScope(
   overrides: [
+    sharedPreferencesProvider.overrideWithValue(_prefs),
     neteaseClientProvider.overrideWithValue(_netease),
     authControllerProvider.overrideWith(_SignedOutAuth.new),
     search
@@ -115,8 +117,8 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    _netease = await NeteaseClient.create(prefs);
+    _prefs = await SharedPreferences.getInstance();
+    _netease = await NeteaseClient.create(_prefs);
   });
 
   testWidgets('small phone with a tall keyboard', (tester) async {

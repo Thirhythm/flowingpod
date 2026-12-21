@@ -6,6 +6,7 @@ import 'package:flowingpod/data/repositories/history_repository.dart';
 import 'package:flowingpod/data/repositories/local_history_repository.dart';
 import 'package:flowingpod/data/repositories/local_playlist_repository.dart';
 import 'package:flowingpod/data/repositories/local_recent_playlists_repository.dart';
+import 'package:flowingpod/data/repositories/local_search_history_repository.dart';
 import 'package:flowingpod/data/repositories/netease_repository.dart';
 import 'package:flowingpod/data/repositories/search_repository.dart';
 import 'package:flowingpod/data/repositories/settings_repository.dart';
@@ -112,6 +113,15 @@ final Provider<LocalRecentPlaylistsRepository>
 localRecentPlaylistsRepositoryProvider =
     Provider<LocalRecentPlaylistsRepository>(
       (ref) => LocalRecentPlaylistsRepository(
+        ref.watch(sharedPreferencesProvider),
+      ),
+    );
+
+/// On-device search keywords submitted from the search page.
+final Provider<LocalSearchHistoryRepository>
+localSearchHistoryRepositoryProvider =
+    Provider<LocalSearchHistoryRepository>(
+      (ref) => LocalSearchHistoryRepository(
         ref.watch(sharedPreferencesProvider),
       ),
     );

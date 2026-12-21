@@ -3,6 +3,7 @@ import 'package:flowingpod/core/models/track_source.dart';
 import 'package:flowingpod/features/player/player_navigation.dart';
 import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/state/search_controller.dart';
+import 'package:flowingpod/state/search_history_controller.dart';
 import 'package:flowingpod/widgets/track_action_menu.dart';
 import 'package:flowingpod/widgets/track_tile.dart';
 import 'package:flutter/foundation.dart';
@@ -64,6 +65,17 @@ class _SearchPageState extends ConsumerState<SearchPage>
     }
   }
 
+  bool _showTabs(
+    SearchState bili,
+    SearchState netease,
+    String term,
+  ) {
+    final active = _source == TrackSource.bilibili ? bili : netease;
+    final showSuggestions = term.isNotEmpty && term != active.keyword;
+    return !showSuggestions &&
+        (bili.keyword.isNotEmpty || netease.keyword.isNotEmpty);
+  }
+
   /// The suggestion term is derived from the controller, so a keystroke only
   /// has to rebuild when the tab bar or the clear action appears/disappears.
   void _onQueryChanged() {
@@ -71,10 +83,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final hasQuery = term.isNotEmpty;
     final bili = ref.read(searchControllerProvider(TrackSource.bilibili));
     final netease = ref.read(searchControllerProvider(TrackSource.netease));
-    final active = _source == TrackSource.bilibili ? bili : netease;
-    final showSuggestions = hasQuery && term != active.keyword;
-    final showTabs =
-        !showSuggestions && (bili.keyword.isNotEmpty || netease.keyword.isNotEmpty);
+    final showTabs = _showTabs(bili, netease, term);
     if (hasQuery != _lastHasQuery || showTabs != _lastShowTabs) {
       setState(() {});
     }
@@ -91,6 +100,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
       );
     }
     FocusScope.of(context).unfocus();
+    ref.read(searchHistoryProvider.notifier).record(trimmed);
     ref.read(searchControllerProvider(_source).notifier).search(trimmed);
   }
 
@@ -105,11 +115,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
         : neteaseState;
     final term = _queryController.text.trim();
     final hasQuery = term.isNotEmpty;
-    final showSuggestions = hasQuery && term != activeState.keyword;
     // The source tabs only make sense once a result area is on screen.
-    final showTabs =
-        !showSuggestions &&
-        (biliState.keyword.isNotEmpty || neteaseState.keyword.isNotEmpty);
+    final showTabs = _showTabs(biliState, neteaseState, term);
     _lastShowTabs = showTabs;
     _lastHasQuery = hasQuery;
 
@@ -246,6 +253,11 @@ class _SearchTabState extends ConsumerState<_SearchTab> {
       valueListenable: widget.query,
       builder: (context, value, child) {
         final term = value.text.trim();
+        // Clearing the query returns to history, unless results are already on
+        // screen, which stay visible while the field is empty.
+        if (term.isEmpty && state.results.isEmpty && !state.loading) {
+          return _SearchHistory(onSelected: widget.onSearch, child: child!);
+        }
         final showSuggestions = term.isNotEmpty && term != state.keyword;
         if (showSuggestions) {
           return _SuggestionList(term: term, onSelected: widget.onSearch);
@@ -253,6 +265,92 @@ class _SearchTabState extends ConsumerState<_SearchTab> {
         return child!;
       },
       child: body,
+    );
+  }
+}
+
+/// Search keywords submitted earlier, shown while the query is empty.
+class _SearchHistory extends ConsumerWidget {
+  const _SearchHistory({required this.onSelected, required this.child});
+
+  final ValueChanged<String> onSelected;
+
+  /// Shown instead when no keyword has been searched yet.
+  final Widget child;
+
+  Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('清空搜索历史'),
+        content: const Text('该操作会清空本机的搜索记录，要继续吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false)) return;
+    await ref.read(searchHistoryProvider.notifier).clear();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final history = ref.watch(searchHistoryProvider);
+    if (history.isEmpty) return child;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '搜索历史',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => _confirmClear(context, ref),
+                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                label: const Text('清空'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: history.length,
+            itemBuilder: (context, index) {
+              final keyword = history[index];
+              return ListTile(
+                dense: true,
+                leading: const Icon(Icons.history_rounded, size: 20),
+                title: Text(
+                  keyword,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: IconButton(
+                  tooltip: '删除',
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: () => ref
+                      .read(searchHistoryProvider.notifier)
+                      .remove(keyword),
+                ),
+                onTap: () => onSelected(keyword),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
