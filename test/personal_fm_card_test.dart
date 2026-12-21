@@ -135,11 +135,15 @@ void main() {
     expect(find.text('为你推荐'), findsNothing);
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
 
-    // The entry sits at the top of the body, directly under the 首页 app bar
+    // The entry sits at the top of the body, directly under the search entry
     // and above 最近播放's content.
-    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    final searchEntry = find.text('搜索......');
+    expect(searchEntry, findsOneWidget);
+    expect(tester.getTopLeft(searchEntry).dy, lessThan(60));
     final cardTop = tester.getTopLeft(title).dy;
-    expect(cardTop, lessThan(tester.getBottomLeft(find.text('首页')).dy + 60));
+    expect(cardTop, greaterThan(tester.getBottomLeft(searchEntry).dy));
+    expect(cardTop, lessThan(tester.getBottomLeft(searchEntry).dy + 60));
     expect(find.text('没有播放记录'), findsOneWidget);
     expect(
       tester.getBottomLeft(title).dy,

@@ -10,6 +10,7 @@ import 'package:flowingpod/data/repositories/local_playlist_repository.dart';
 import 'package:flowingpod/data/repositories/local_recent_playlists_repository.dart';
 import 'package:flowingpod/features/home/home_page.dart';
 import 'package:flowingpod/features/library/playlist_detail_page.dart';
+import 'package:flowingpod/features/search/search_page.dart';
 import 'package:flowingpod/state/auth_controller.dart';
 import 'package:flowingpod/state/library_controllers.dart';
 import 'package:flowingpod/state/netease_auth_controller.dart';
@@ -189,18 +190,15 @@ void main() {
     );
   });
 
-  testWidgets('the home page has a titled app bar and keeps both section titles', (
+  testWidgets('the home page has no app bar and keeps both section titles', (
     tester,
   ) async {
     final prefs = await _seedPrefs();
     await tester.pumpWidget(_wrap(prefs));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AppBar), findsOneWidget);
-    expect(
-      find.descendant(of: find.byType(AppBar), matching: find.text('首页')),
-      findsOneWidget,
-    );
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.text('搜索......'), findsOneWidget);
     expect(find.text('最近歌单'), findsOneWidget);
     expect(find.text('最近播放'), findsOneWidget);
   });
@@ -501,6 +499,46 @@ void main() {
     expect(recorded.single.title, _folder.title);
     expect(recorded.single.count, _folder.count);
     expect(recorded.single.cover, _folderTrack.cover);
+  });
+
+  testWidgets('the search entry opens the search page', (tester) async {
+    final prefs = await _seedPrefs();
+    await tester.pumpWidget(_wrap(prefs));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('搜索......'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SearchPage), findsOneWidget);
+    expect(find.text('输入关键词搜索'), findsOneWidget);
+  });
+
+  testWidgets('the search entry stays visible while scrolling', (
+    tester,
+  ) async {
+    // A short viewport leaves the seeded home content scrollable.
+    tester.view.physicalSize = const Size(400, 420) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final prefs = await _seedHistory(10);
+    await tester.pumpWidget(_wrap(prefs));
+    await tester.pumpAndSettle();
+
+    final entry = find.text('搜索......');
+    expect(entry, findsOneWidget);
+    final before = tester.getRect(entry);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+    await tester.pumpAndSettle();
+
+    expect(entry, findsOneWidget);
+    expect(tester.getRect(entry), before);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, 160));
+    await tester.pumpAndSettle();
+
+    expect(entry, findsOneWidget);
+    expect(tester.getRect(entry), before);
   });
 
   testWidgets('long pressing a folder cover removes only the shortcut', (

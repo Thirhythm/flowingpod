@@ -6,6 +6,7 @@ import 'package:flowingpod/core/models/recent_playlist.dart';
 import 'package:flowingpod/features/library/playlist_detail_page.dart';
 import 'package:flowingpod/features/login/netease_login_page.dart';
 import 'package:flowingpod/features/player/player_navigation.dart';
+import 'package:flowingpod/features/search/search_page.dart';
 import 'package:flowingpod/state/auth_controller.dart';
 import 'package:flowingpod/state/local_history_controller.dart';
 import 'package:flowingpod/state/local_recent_playlists_controller.dart';
@@ -19,25 +20,96 @@ import 'package:flowingpod/widgets/track_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Landing page: the 网易云私人漫游 entry, the playlists played recently plus
-/// the nine most recently played tracks, three per page.
+/// Landing page: the search entry, the 网易云私人漫游 entry, the playlists
+/// played recently plus the nine most recently played tracks, three per page.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
+
+  void _openSearch(BuildContext context) {
+    FocusScope.of(context).unfocus();
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const SearchPage()));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('首页')),
-      body: RefreshIndicator(
-        onRefresh: () => ref.read(authControllerProvider.notifier).refresh(),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 24),
-          children: const [
-            _NeteasePersonalFmCard(),
-            _RecentPlaylists(),
-            _RecentPlays(),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            _SearchEntry(onTap: () => _openSearch(context)),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () =>
+                    ref.read(authControllerProvider.notifier).refresh(),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: const [
+                    _NeteasePersonalFmCard(),
+                    _RecentPlaylists(),
+                    _RecentPlays(),
+                  ],
+                ),
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Capsule-shaped entry at the top of the home page that opens 搜索.
+class _SearchEntry extends StatelessWidget {
+  const _SearchEntry({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Semantics(
+        button: true,
+        label: '搜索',
+        child: Material(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ExcludeSemantics(
+              child: SizedBox(
+                height: 44,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Icon(
+                      Icons.search_rounded,
+                      size: 22,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '搜索......',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

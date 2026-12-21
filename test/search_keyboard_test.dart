@@ -12,7 +12,6 @@ import 'package:flowingpod/state/providers.dart';
 // Material also exports a `SearchController`, hence the prefix.
 import 'package:flowingpod/state/search_controller.dart' as search;
 import 'package:flowingpod/state/update_controller.dart';
-import 'package:flowingpod/widgets/mini_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,7 +91,7 @@ Widget _host() => ProviderScope(
       bottomNavigationBar: NavigationBar(
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home), label: '首页'),
-          NavigationDestination(icon: Icon(Icons.search), label: '搜索'),
+          NavigationDestination(icon: Icon(Icons.library_music), label: '媒体库'),
         ],
       ),
     ),
@@ -182,9 +181,7 @@ void main() {
     expect(focusNode.hasFocus, isTrue, reason: '删除字符后软键盘不应收起');
   });
 
-  testWidgets('the real shell uses the whole area the keyboard leaves', (
-    tester,
-  ) async {
+  Future<void> pumpShell(WidgetTester tester) async {
     _setViewport(tester, logicalSize: const Size(411, 914), keyboard: 300);
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
@@ -205,14 +202,30 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
 
-    // Switch to the search tab; the other tabs are kept offstage.
-    await tester.tap(find.text('搜索'));
+  testWidgets('the bottom bar has no search tab', (tester) async {
+    await pumpShell(tester);
+
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    final labels = bar.destinations
+        .whereType<NavigationDestination>()
+        .map((destination) => destination.label)
+        .toList();
+    expect(labels, ['首页', '媒体库', '我的']);
+  });
+
+  testWidgets('the real shell uses the whole area the keyboard leaves', (
+    tester,
+  ) async {
+    await pumpShell(tester);
+
+    // Open search from the home page's search entry.
+    await tester.tap(find.text('搜索......'));
     await tester.pumpAndSettle();
 
-    // The empty search page centres its hint in the body the shell gives it,
-    // so the body itself must reach all the way down to the mini player.
-    final bar = tester.getRect(find.byType(MiniPlayer));
+    // The empty search page centres its hint in the body the route gives it,
+    // so the body itself must reach all the way down to the keyboard.
     final body = tester.getRect(
       find.descendant(
         of: find.byType(SearchPage),
@@ -222,8 +235,8 @@ void main() {
 
     expect(
       body.bottom,
-      moreOrLessEquals(bar.top, epsilon: 0.5),
-      reason: '键盘展开时，页面不应在键盘与迷你播放栏之间留出空白',
+      moreOrLessEquals(914 - 300, epsilon: 0.5),
+      reason: '键盘展开时，页面不应在键盘上方留出空白',
     );
   });
 }

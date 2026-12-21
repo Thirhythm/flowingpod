@@ -5,7 +5,6 @@ import 'package:flowingpod/core/models/update_check_frequency.dart';
 import 'package:flowingpod/features/home/home_page.dart';
 import 'package:flowingpod/features/library/library_page.dart';
 import 'package:flowingpod/features/profile/profile_page.dart';
-import 'package:flowingpod/features/search/search_page.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:flowingpod/state/update_controller.dart';
 import 'package:flowingpod/widgets/mini_player.dart';
@@ -31,7 +30,6 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   static const List<Widget> _pages = [
     HomePage(),
-    SearchPage(),
     LibraryPage(),
     ProfilePage(),
   ];
@@ -128,11 +126,6 @@ class _AppShellState extends ConsumerState<AppShell> {
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home_rounded),
             label: '首页',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.search_outlined),
-            selectedIcon: Icon(Icons.search_rounded),
-            label: '搜索',
           ),
           NavigationDestination(
             icon: Icon(Icons.library_music_outlined),
