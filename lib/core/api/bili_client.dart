@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flowingpod/core/utils/secure_url.dart';
 
 import 'api_exception.dart';
 import 'bili_endpoints.dart';
@@ -16,6 +17,9 @@ import 'wbi_signer.dart';
 /// * transparently sign requests that require a WBI signature.
 class BiliClient {
   BiliClient._(this._dio, this.cookies);
+
+  /// Builds a client on top of a caller-provided [Dio], for tests.
+  BiliClient.withDio(this._dio, this.cookies);
 
   static const String userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -139,6 +143,21 @@ class BiliClient {
       result = await _send(baseUrl, path, signer.sign(params));
     }
     return result;
+  }
+
+  /// Performs a `GET` request against an absolute URL and returns the parsed
+  /// JSON body, for resources hosted outside the API host such as subtitles.
+  Future<Map<String, dynamic>> getJsonFromUrl(String url) async {
+    final uri = Uri.tryParse(SecureUrl.ensureHttps(url) ?? '');
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw BiliApiException(code: -400, message: '无效的资源地址', path: url);
+    }
+    try {
+      final response = await _dio.getUri<dynamic>(uri);
+      return _decodeBody(response, uri.path);
+    } on DioException catch (error) {
+      throw _transportError(error, uri.path);
+    }
   }
 
   /// Performs a form encoded `POST` request and returns the parsed JSON body.

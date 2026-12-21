@@ -122,3 +122,22 @@ class BiliQualityController extends Notifier<BiliAudioQuality> {
     if (ref.mounted) state = quality;
   }
 }
+
+/// Subtitle language the user last picked for Bilibili lyrics; `null` lets the
+/// lyrics view choose the default (Chinese, else the first track).
+final NotifierProvider<BiliSubtitleLanController, String?>
+biliSubtitleLanProvider =
+    NotifierProvider<BiliSubtitleLanController, String?>(
+      BiliSubtitleLanController.new,
+    );
+
+class BiliSubtitleLanController extends Notifier<String?> {
+  @override
+  String? build() =>
+      ref.watch(settingsRepositoryProvider).loadBiliSubtitleLan();
+
+  Future<void> setLan(String? lan) async {
+    await ref.read(settingsRepositoryProvider).setBiliSubtitleLan(lan);
+    if (ref.mounted) state = lan;
+  }
+}

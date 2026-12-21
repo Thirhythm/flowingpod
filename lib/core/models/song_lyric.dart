@@ -1,3 +1,5 @@
+import 'json_utils.dart';
+
 /// One timed lyric line, optionally with its translation.
 class LyricLine {
   const LyricLine({required this.time, required this.text, this.translation});
@@ -59,6 +61,25 @@ class SongLyric {
         LyricLine(time: entry.time, text: entry.text, translation: text),
       );
     }
+    return SongLyric(lines: lines);
+  }
+
+  /// Parses a Bilibili subtitle JSON document into timed lines.
+  factory SongLyric.fromBiliSubtitle(Map<String, dynamic> json) {
+    final lines = <LyricLine>[];
+    for (final item in JsonUtils.list(json['body'])) {
+      final text = JsonUtils.string(item['content']).trim();
+      if (text.isEmpty) continue;
+      final seconds = JsonUtils.decimal(item['from']);
+      if (seconds < 0) continue;
+      lines.add(
+        LyricLine(
+          time: Duration(milliseconds: (seconds * 1000).round()),
+          text: text,
+        ),
+      );
+    }
+    lines.sort((a, b) => a.time.compareTo(b.time));
     return SongLyric(lines: lines);
   }
 

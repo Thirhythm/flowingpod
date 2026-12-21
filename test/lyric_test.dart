@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:dio/dio.dart';
+import 'package:flowingpod/core/api/bili_client.dart';
+import 'package:flowingpod/core/api/cookie_store.dart';
 import 'package:flowingpod/core/api/netease_client.dart';
+import 'package:flowingpod/core/models/bili_subtitle.dart';
 import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/player_state.dart';
 import 'package:flowingpod/core/models/song_lyric.dart';
 import 'package:flowingpod/core/models/track_source.dart';
 import 'package:flowingpod/data/repositories/netease_repository.dart';
+import 'package:flowingpod/data/repositories/video_repository.dart';
 import 'package:flowingpod/features/player/lyric_view.dart';
 import 'package:flowingpod/features/player/player_page.dart';
 import 'package:flowingpod/state/auth_controller.dart';
@@ -35,6 +41,35 @@ const _biliTrack = MediaTrack(
   cover: '',
   duration: Duration(minutes: 3),
 );
+
+ResponseBody _jsonResponse(Map<String, dynamic> body) =>
+    ResponseBody.fromString(
+      jsonEncode(body),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+
+class _FakeAdapter implements HttpClientAdapter {
+  _FakeAdapter(this.handler);
+
+  final ResponseBody Function(RequestOptions options) handler;
+  final List<RequestOptions> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    return handler(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 class _RecordingClient extends NeteaseClient {
   _RecordingClient(super.cookies);
@@ -68,6 +103,33 @@ class _FakeRepository extends NeteaseRepository {
   }
 }
 
+class _FakeVideoRepository extends VideoRepository {
+  _FakeVideoRepository(super.client, this.tracks, this.documents);
+
+  final List<BiliSubtitleTrack> tracks;
+  final Map<String, SongLyric> documents;
+  int trackCalls = 0;
+  final List<String> documentLans = [];
+
+  @override
+  Future<List<BiliSubtitleTrack>> fetchSubtitleTracks({
+    required String bvid,
+    required int cid,
+  }) async {
+    trackCalls++;
+    return tracks;
+  }
+
+  @override
+  Future<SongLyric> fetchSubtitleDocument({
+    required int cid,
+    required BiliSubtitleTrack track,
+  }) async {
+    documentLans.add(track.lan);
+    return documents[track.lan] ?? const SongLyric();
+  }
+}
+
 class _SignedOutAuth extends AuthController {
   @override
   AuthState build() => const AuthState(initialized: true);
@@ -98,9 +160,11 @@ Future<void> _pumpPlayer(
   WidgetTester tester, {
   required _FakePlayer player,
   required _FakeRepository repository,
+  VideoRepository? videoRepository,
   Stream<Duration>? positions,
+  Map<String, Object> initialPrefs = const {},
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(initialPrefs);
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
@@ -115,11 +179,33 @@ Future<void> _pumpPlayer(
             const AsyncValue.data(Duration(seconds: 30)),
           ),
         neteaseRepositoryProvider.overrideWithValue(repository),
+        if (videoRepository != null)
+          videoRepositoryProvider.overrideWithValue(videoRepository),
       ],
       child: const MaterialApp(home: PlayerPage()),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+Future<_FakeVideoRepository> _createVideoRepository({
+  List<BiliSubtitleTrack>? tracks,
+  Map<String, SongLyric> documents = const {},
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final client = BiliClient.withDio(Dio(), await CookieStore.create());
+  return _FakeVideoRepository(
+    client,
+    tracks ??
+        const [
+          BiliSubtitleTrack(
+            lan: 'zh-Hans',
+            lanDoc: '中文（简体）',
+            url: 'https://example.com/zh.json',
+          ),
+        ],
+    documents,
+  );
 }
 
 void main() {
@@ -162,6 +248,173 @@ void main() {
 
     test('returns empty lines for an empty document', () {
       expect(SongLyric.parse(lrc: '').isEmpty, isTrue);
+    });
+  });
+
+  group('SongLyric.fromBiliSubtitle', () {
+    test('parses fractional timestamps and skips empty lines', () {
+      final lyric = SongLyric.fromBiliSubtitle({
+        'body': [
+          {'from': 12.345, 'to': 14.0, 'content': '第一行'},
+          {'from': 20.0, 'to': 22.0, 'content': '   '},
+          {'from': 25.5, 'to': 27.0, 'content': ' 第二行 '},
+        ],
+      });
+
+      expect(lyric.lines, hasLength(2));
+      expect(
+        lyric.lines[0].time,
+        const Duration(seconds: 12, milliseconds: 345),
+      );
+      expect(lyric.lines[0].text, '第一行');
+      expect(lyric.lines[1].time, const Duration(seconds: 25, milliseconds: 500));
+      expect(lyric.lines[1].text, '第二行');
+    });
+
+    test('returns empty lines for a document without a body', () {
+      expect(SongLyric.fromBiliSubtitle(const {}).isEmpty, isTrue);
+    });
+  });
+
+  group('BiliSubtitleTrack.pick', () {
+    const zh = BiliSubtitleTrack(
+      lan: 'zh-Hans',
+      lanDoc: '中文（简体）',
+      url: 'https://example.com/zh.json',
+    );
+    const en = BiliSubtitleTrack(
+      lan: 'en-US',
+      lanDoc: '英语（美国）',
+      url: 'https://example.com/en.json',
+    );
+    const ja = BiliSubtitleTrack(
+      lan: 'ja',
+      lanDoc: '日语',
+      url: 'https://example.com/ja.json',
+    );
+
+    test('prefers the requested language', () {
+      expect(BiliSubtitleTrack.pick([zh, en], lan: 'en-US'), en);
+    });
+
+    test('falls back to Chinese, then the first track', () {
+      expect(BiliSubtitleTrack.pick([en, zh, ja]), zh);
+      expect(BiliSubtitleTrack.pick([ja, en]), ja);
+      expect(BiliSubtitleTrack.pick(const []), isNull);
+    });
+  });
+
+  group('VideoRepository subtitles', () {
+    late _FakeAdapter adapter;
+    late VideoRepository repository;
+
+    Future<void> setUpClient() async {
+      SharedPreferences.setMockInitialValues({});
+      final cookies = await CookieStore.create();
+      adapter = _FakeAdapter((options) {
+        if (options.uri.path == '/x/web-interface/nav') {
+          return _jsonResponse({
+            'code': -101,
+            'data': {
+              'wbi_img': {
+                'img_url':
+                    'https://i0.hdslb.com/bfs/wbi/abcdef0123456789abcdef0123456789.png',
+                'sub_url':
+                    'https://i0.hdslb.com/bfs/wbi/fedcba9876543210fedcba9876543210.png',
+              },
+            },
+          });
+        }
+        if (options.uri.path == '/x/player/wbi/v2') {
+          return _jsonResponse({
+            'code': 0,
+            'data': {
+              'subtitle': {
+                'subtitles': [
+                  {
+                    'lan': 'zh-Hans',
+                    'lan_doc': '中文（简体）',
+                    'subtitle_url':
+                        '//aisubtitle.hdslb.com/bfs/subtitle/zh.json?auth_key=1',
+                  },
+                  {
+                    'lan': 'zh-Hans',
+                    'lan_doc': '中文（简体）',
+                    'subtitle_url':
+                        '//aisubtitle.hdslb.com/bfs/subtitle/zh2.json',
+                  },
+                  {
+                    'lan': 'en-US',
+                    'lan_doc': '英语（美国）',
+                    'subtitle_url':
+                        '//aisubtitle.hdslb.com/bfs/subtitle/en.json',
+                  },
+                  {'lan': 'ja', 'lan_doc': '日语', 'subtitle_url': ''},
+                ],
+              },
+            },
+          });
+        }
+        if (options.uri.host == 'aisubtitle.hdslb.com') {
+          return _jsonResponse({
+            'body': [
+              {'from': 1.25, 'to': 3.0, 'content': '字幕内容'},
+            ],
+          });
+        }
+        return _jsonResponse({'code': -404, 'message': 'not found'});
+      });
+      final dio = Dio(
+        BaseOptions(
+          responseType: ResponseType.json,
+          validateStatus: (_) => true,
+        ),
+      )..httpClientAdapter = adapter;
+      repository = VideoRepository(BiliClient.withDio(dio, cookies));
+    }
+
+    test('lists usable subtitle tracks without duplicates', () async {
+      await setUpClient();
+
+      final tracks = await repository.fetchSubtitleTracks(
+        bvid: 'BV1',
+        cid: 2,
+      );
+
+      expect(tracks.map((track) => track.lan), ['zh-Hans', 'en-US']);
+      expect(tracks.first.url, startsWith('https://aisubtitle.hdslb.com/'));
+      final playerRequest = adapter.requests.firstWhere(
+        (request) => request.uri.path == '/x/player/wbi/v2',
+      );
+      expect(playerRequest.uri.queryParameters['bvid'], 'BV1');
+      expect(playerRequest.uri.queryParameters['cid'], '2');
+    });
+
+    test('loads a subtitle document as timed lyrics and caches it', () async {
+      await setUpClient();
+      final tracks = await repository.fetchSubtitleTracks(
+        bvid: 'BV1',
+        cid: 2,
+      );
+
+      final first = await repository.fetchSubtitleDocument(
+        cid: 2,
+        track: tracks.first,
+      );
+      final second = await repository.fetchSubtitleDocument(
+        cid: 2,
+        track: tracks.first,
+      );
+
+      expect(first.lines.single.text, '字幕内容');
+      expect(first.lines.single.time, const Duration(milliseconds: 1250));
+      expect(identical(first, second), isTrue);
+      expect(
+        adapter.requests
+            .where((request) => request.uri.host == 'aisubtitle.hdslb.com')
+            .length,
+        1,
+      );
     });
   });
 
@@ -316,16 +569,233 @@ void main() {
       expect(find.byType(CoverImage), findsOneWidget);
     });
 
-    testWidgets('a Bilibili cover does not open lyrics', (tester) async {
+    testWidgets('tapping a Bilibili cover opens the subtitle as lyrics', (
+      tester,
+    ) async {
       await setUpRepository();
+      final videoRepository = await _createVideoRepository(
+        documents: {
+          'zh-Hans': SongLyric.fromBiliSubtitle({
+            'body': [
+              {'from': 1.5, 'to': 3.0, 'content': '第一句字幕'},
+              {'from': 45.0, 'to': 48.0, 'content': '第二句字幕'},
+            ],
+          }),
+        },
+      );
       final player = _FakePlayer(_biliTrack);
-      await _pumpPlayer(tester, player: player, repository: repository);
+      await _pumpPlayer(
+        tester,
+        player: player,
+        repository: repository,
+        videoRepository: videoRepository,
+      );
 
       await tester.tap(find.byType(CoverImage));
       await tester.pumpAndSettle();
 
-      expect(find.byType(LyricView), findsNothing);
+      expect(find.byType(LyricView), findsOneWidget);
+      expect(find.text('第一句字幕'), findsOneWidget);
+      expect(find.text('第二句字幕'), findsOneWidget);
       expect(repository.fetchCalls, 0);
+      expect(videoRepository.documentLans, ['zh-Hans']);
+    });
+
+    testWidgets('a Bilibili video without subtitles shows no lyrics', (
+      tester,
+    ) async {
+      await setUpRepository();
+      final videoRepository = await _createVideoRepository(tracks: const []);
+      final player = _FakePlayer(_biliTrack);
+      await _pumpPlayer(
+        tester,
+        player: player,
+        repository: repository,
+        videoRepository: videoRepository,
+      );
+
+      await tester.tap(find.byType(CoverImage));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LyricView), findsOneWidget);
+      expect(find.text('暂无歌词'), findsOneWidget);
+      expect(find.byIcon(Icons.subtitles_rounded), findsNothing);
+    });
+
+    testWidgets('switching the subtitle language swaps the lyrics', (
+      tester,
+    ) async {
+      await setUpRepository();
+      final videoRepository = await _createVideoRepository(
+        tracks: const [
+          BiliSubtitleTrack(
+            lan: 'zh-Hans',
+            lanDoc: '中文（简体）',
+            url: 'https://example.com/zh.json',
+          ),
+          BiliSubtitleTrack(
+            lan: 'en-US',
+            lanDoc: '英语（美国）',
+            url: 'https://example.com/en.json',
+          ),
+        ],
+        documents: {
+          'zh-Hans': SongLyric.fromBiliSubtitle({
+            'body': [
+              {'from': 0.0, 'to': 2.0, 'content': '中文歌词'},
+            ],
+          }),
+          'en-US': SongLyric.fromBiliSubtitle({
+            'body': [
+              {'from': 0.0, 'to': 2.0, 'content': 'English lyric'},
+            ],
+          }),
+        },
+      );
+      final player = _FakePlayer(_biliTrack);
+      await _pumpPlayer(
+        tester,
+        player: player,
+        repository: repository,
+        videoRepository: videoRepository,
+      );
+
+      await tester.tap(find.byType(CoverImage));
+      await tester.pumpAndSettle();
+      expect(find.text('中文歌词'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.subtitles_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(CheckedPopupMenuItem<String>, '英语（美国）'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('English lyric'), findsOneWidget);
+      expect(find.text('中文歌词'), findsNothing);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('settings_bili_subtitle_lan_v1'), 'en-US');
+    });
+
+    testWidgets('a remembered language is used automatically on later videos', (
+      tester,
+    ) async {
+      await setUpRepository();
+      final videoRepository = await _createVideoRepository(
+        tracks: const [
+          BiliSubtitleTrack(
+            lan: 'zh-Hans',
+            lanDoc: '中文（简体）',
+            url: 'https://example.com/zh.json',
+          ),
+          BiliSubtitleTrack(
+            lan: 'en-US',
+            lanDoc: '英语（美国）',
+            url: 'https://example.com/en.json',
+          ),
+        ],
+        documents: {
+          'zh-Hans': SongLyric.fromBiliSubtitle({
+            'body': [
+              {'from': 0.0, 'to': 2.0, 'content': '中文歌词'},
+            ],
+          }),
+          'en-US': SongLyric.fromBiliSubtitle({
+            'body': [
+              {'from': 0.0, 'to': 2.0, 'content': 'English lyric'},
+            ],
+          }),
+        },
+      );
+      final player = _FakePlayer(_biliTrack);
+      await _pumpPlayer(
+        tester,
+        player: player,
+        repository: repository,
+        videoRepository: videoRepository,
+        initialPrefs: const {'settings_bili_subtitle_lan_v1': 'en-US'},
+      );
+
+      await tester.tap(find.byType(CoverImage));
+      await tester.pumpAndSettle();
+
+      expect(find.text('English lyric'), findsOneWidget);
+      expect(find.text('中文歌词'), findsNothing);
+    });
+
+    testWidgets('a missing remembered language falls back to the default', (
+      tester,
+    ) async {
+      await setUpRepository();
+      final videoRepository = await _createVideoRepository(
+        tracks: const [
+          BiliSubtitleTrack(
+            lan: 'zh-Hans',
+            lanDoc: '中文（简体）',
+            url: 'https://example.com/zh.json',
+          ),
+          BiliSubtitleTrack(
+            lan: 'ja',
+            lanDoc: '日语',
+            url: 'https://example.com/ja.json',
+          ),
+        ],
+        documents: {
+          'zh-Hans': SongLyric.fromBiliSubtitle({
+            'body': [
+              {'from': 0.0, 'to': 2.0, 'content': '中文歌词'},
+            ],
+          }),
+          'ja': SongLyric.fromBiliSubtitle({
+            'body': [
+              {'from': 0.0, 'to': 2.0, 'content': '日本語の歌詞'},
+            ],
+          }),
+        },
+      );
+      final player = _FakePlayer(_biliTrack);
+      await _pumpPlayer(
+        tester,
+        player: player,
+        repository: repository,
+        videoRepository: videoRepository,
+        initialPrefs: const {'settings_bili_subtitle_lan_v1': 'en-US'},
+      );
+
+      await tester.tap(find.byType(CoverImage));
+      await tester.pumpAndSettle();
+
+      expect(find.text('中文歌词'), findsOneWidget);
+      expect(find.text('日本語の歌詞'), findsNothing);
+    });
+
+    testWidgets('the subtitle picker is hidden for a single language', (
+      tester,
+    ) async {
+      await setUpRepository();
+      final videoRepository = await _createVideoRepository(
+        documents: {
+          'zh-Hans': SongLyric.fromBiliSubtitle({
+            'body': [
+              {'from': 0.0, 'to': 2.0, 'content': '中文歌词'},
+            ],
+          }),
+        },
+      );
+      final player = _FakePlayer(_biliTrack);
+      await _pumpPlayer(
+        tester,
+        player: player,
+        repository: repository,
+        videoRepository: videoRepository,
+      );
+
+      await tester.tap(find.byType(CoverImage));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LyricView), findsOneWidget);
+      expect(find.byIcon(Icons.subtitles_rounded), findsNothing);
     });
   });
 

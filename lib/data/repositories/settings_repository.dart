@@ -24,6 +24,7 @@ class SettingsRepository {
 
   static const String _updateFrequencyKey = 'settings_update_frequency_v1';
   static const String _lastUpdateCheckKey = 'settings_last_update_check_v1';
+  static const String _biliSubtitleLanKey = 'settings_bili_subtitle_lan_v1';
 
   static const String audioCacheLimitKey = 'settings_audio_cache_limit_mb_v1';
 
@@ -118,4 +119,15 @@ class SettingsRepository {
 
   Future<void> setBiliQuality(BiliAudioQuality quality) =>
       _prefs.setString(BiliAudioQuality.storageKey, quality.name);
+
+  /// Subtitle language the user last picked for Bilibili lyrics; `null` keeps
+  /// the automatic choice.
+  String? loadBiliSubtitleLan() {
+    final value = _prefs.getString(_biliSubtitleLanKey);
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  Future<void> setBiliSubtitleLan(String? lan) => lan == null || lan.isEmpty
+      ? _prefs.remove(_biliSubtitleLanKey)
+      : _prefs.setString(_biliSubtitleLanKey, lan);
 }

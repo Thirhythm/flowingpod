@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flowingpod/core/api/api_exception.dart';
+import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/song_lyric.dart';
 import 'package:flowingpod/state/lyric_provider.dart';
 import 'package:flowingpod/state/player_controller.dart';
@@ -8,19 +9,53 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Lyrics of a NetEase song, synced to playback.
+/// Lyrics of the playing track, synced to playback.
+///
+/// NetEase songs use their LRC lyrics; Bilibili entries use the video's
+/// subtitles, with [subtitleLan] picking one of them when set.
 ///
 /// Double-tapping a line seeks to it; tapping anywhere outside the lines exits
 /// the view through [onExit].
 class LyricView extends ConsumerWidget {
-  const LyricView({super.key, required this.songId, required this.onExit});
+  const LyricView({
+    super.key,
+    required this.track,
+    this.subtitleLan,
+    required this.onExit,
+  });
 
-  final int songId;
+  final MediaTrack track;
+  final String? subtitleLan;
   final VoidCallback onExit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lyric = ref.watch(neteaseLyricProvider(songId));
+    final lyric = track.isNetease
+        ? ref.watch(neteaseLyricProvider(track.songId))
+        : ref.watch(
+            biliSubtitleLyricProvider((
+              bvid: track.bvid,
+              cid: track.cid,
+              lan: subtitleLan,
+            )),
+          );
+    void retry() {
+      if (track.isNetease) {
+        ref.invalidate(neteaseLyricProvider(track.songId));
+      } else {
+        ref.invalidate(
+          biliSubtitleTracksProvider((bvid: track.bvid, cid: track.cid)),
+        );
+        ref.invalidate(
+          biliSubtitleLyricProvider((
+            bvid: track.bvid,
+            cid: track.cid,
+            lan: subtitleLan,
+          )),
+        );
+      }
+    }
+
     final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -44,7 +79,7 @@ class LyricView extends ConsumerWidget {
                     ?.copyWith(color: scheme.error),
               ),
               TextButton(
-                onPressed: () => ref.invalidate(neteaseLyricProvider(songId)),
+                onPressed: retry,
                 child: const Text('重试'),
               ),
             ],

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flowingpod/core/models/bili_subtitle.dart';
 import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
 import 'package:flowingpod/core/models/player_state.dart';
@@ -8,6 +9,7 @@ import 'package:flowingpod/data/services/download_service.dart';
 import 'package:flowingpod/features/player/lyric_view.dart';
 import 'package:flowingpod/features/settings/effects_page.dart';
 import 'package:flowingpod/state/library_controllers.dart';
+import 'package:flowingpod/state/lyric_provider.dart';
 import 'package:flowingpod/state/player_controller.dart';
 import 'package:flowingpod/state/providers.dart';
 import 'package:flowingpod/state/settings_controller.dart';
@@ -24,8 +26,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Full screen player: artwork, metadata and playback controls.
 ///
-/// Tapping the artwork of a NetEase song swaps it for the lyrics; tapping the
-/// blank space around the lines brings the artwork back.
+/// Tapping the artwork swaps it for the lyrics; tapping the blank space around
+/// the lines brings the artwork back. NetEase songs show their LRC lyrics,
+/// Bilibili entries show the video's subtitles.
 class PlayerPage extends ConsumerStatefulWidget {
   const PlayerPage({super.key});
 
@@ -46,10 +49,23 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final state = ref.watch(playerStateProvider);
     final track = state.currentTrack;
     final controller = ref.read(playerStateProvider.notifier);
-    final showLyric = _showLyric && track != null && track.isNetease;
+    final showLyric = _showLyric && track != null;
+    final subtitleLan = ref.watch(biliSubtitleLanProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('')),
+      appBar: AppBar(
+        title: const Text(''),
+        actions: [
+          if (showLyric && !track.isNetease)
+            _SubtitlePicker(
+              track: track,
+              selectedLan: subtitleLan,
+              onSelected: (lan) => ref
+                  .read(biliSubtitleLanProvider.notifier)
+                  .setLan(lan),
+            ),
+        ],
+      ),
       body: track == null
           ? const Center(child: Text('播放列表为空'))
           : SafeArea(
@@ -72,7 +88,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                           child: showLyric
                               ? LyricView(
                                   key: const ValueKey('lyric'),
-                                  songId: track.songId,
+                                  track: track,
+                                  subtitleLan: subtitleLan,
                                   onExit: () =>
                                       setState(() => _showLyric = false),
                                 )
@@ -82,11 +99,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                                     const Spacer(),
                                     GestureDetector(
                                       behavior: HitTestBehavior.opaque,
-                                      onTap: track.isNetease
-                                          ? () => setState(
-                                              () => _showLyric = true,
-                                            )
-                                          : null,
+                                      onTap: () => setState(
+                                        () => _showLyric = true,
+                                      ),
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(
@@ -179,6 +194,43 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 },
               ),
             ),
+    );
+  }
+}
+
+/// Subtitle language picker shown in the app bar while a Bilibili entry's
+/// lyrics are open.
+class _SubtitlePicker extends ConsumerWidget {
+  const _SubtitlePicker({
+    required this.track,
+    required this.selectedLan,
+    required this.onSelected,
+  });
+
+  final MediaTrack track;
+  final String? selectedLan;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tracks = ref
+        .watch(biliSubtitleTracksProvider((bvid: track.bvid, cid: track.cid)))
+        .value;
+    if (tracks == null || tracks.length < 2) return const SizedBox.shrink();
+    final effective = BiliSubtitleTrack.pick(tracks, lan: selectedLan);
+    return PopupMenuButton<String>(
+      tooltip: '字幕',
+      icon: const Icon(Icons.subtitles_rounded),
+      initialValue: effective?.lan,
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final subtitle in tracks)
+          CheckedPopupMenuItem<String>(
+            value: subtitle.lan,
+            checked: subtitle.lan == effective?.lan,
+            child: Text(subtitle.lanDoc),
+          ),
+      ],
     );
   }
 }

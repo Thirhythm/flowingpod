@@ -30,6 +30,7 @@ abstract final class BiliEndpoints {
   // --- Video --------------------------------------------------------------
   static const String videoView = '/x/web-interface/view';
   static const String videoPlayUrl = '/x/player/wbi/playurl';
+  static const String playerV2 = '/x/player/wbi/v2';
 
   // --- Favourites ---------------------------------------------------------
   static const String favFolderCreated = '/x/v3/fav/folder/created/list-all';
