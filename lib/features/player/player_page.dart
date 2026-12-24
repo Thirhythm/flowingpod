@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flowingpod/core/models/bili_subtitle.dart';
 import 'package:flowingpod/core/models/media_track.dart';
 import 'package:flowingpod/core/models/netease_quality.dart';
-import 'package:flowingpod/core/models/player_state.dart';
 import 'package:flowingpod/core/utils/formatters.dart';
 import 'package:flowingpod/data/services/download_service.dart';
 import 'package:flowingpod/features/player/lyric_view.dart';
@@ -41,11 +40,6 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<PlayerState>(playerStateProvider, (previous, next) {
-      if (previous?.currentTrack?.id != next.currentTrack?.id && _showLyric) {
-        setState(() => _showLyric = false);
-      }
-    });
     final state = ref.watch(playerStateProvider);
     final track = state.currentTrack;
     final controller = ref.read(playerStateProvider.notifier);

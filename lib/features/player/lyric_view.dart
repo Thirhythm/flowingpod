@@ -93,14 +93,17 @@ class LyricView extends ConsumerWidget {
                       ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               )
-            : _SyncedLyrics(lyric: data),
+            : _SyncedLyrics(
+                key: ValueKey('${track.id}:${subtitleLan ?? ''}'),
+                lyric: data,
+              ),
       ),
     );
   }
 }
 
 class _SyncedLyrics extends ConsumerStatefulWidget {
-  const _SyncedLyrics({required this.lyric});
+  const _SyncedLyrics({super.key, required this.lyric});
 
   final SongLyric lyric;
 
