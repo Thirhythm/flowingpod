@@ -22,7 +22,16 @@ class EffectsPage extends ConsumerWidget {
     final settings = state.settings;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('均衡器')),
+      appBar: AppBar(
+        title: const Text('均衡器'),
+        actions: [
+          IconButton(
+            tooltip: '恢复默认',
+            icon: const Icon(Icons.restart_alt_rounded),
+            onPressed: controller.reset,
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
@@ -67,11 +76,6 @@ class EffectsPage extends ConsumerWidget {
             gain: settings.loudnessGain.clamp(0.0, _maxLoudnessGain).toDouble(),
             enabled: settings.loudnessEnabled,
             onChanged: controller.setLoudnessGain,
-          ),
-          ListTile(
-            leading: const Icon(Icons.restart_alt_rounded),
-            title: const Text('恢复默认'),
-            onTap: controller.reset,
           ),
         ],
       ),

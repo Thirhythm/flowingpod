@@ -482,7 +482,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(effects.loudnessEnabled, isTrue);
 
-    await tester.tap(find.text('恢复默认'));
+    await tester.tap(find.byTooltip('恢复默认'));
     await tester.pumpAndSettle();
     expect(SettingsRepository(prefs).loadAudioEffects().presetId, 'flat');
     expect(
