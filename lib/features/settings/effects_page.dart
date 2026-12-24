@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flowingpod/core/models/equalizer_capabilities.dart';
-import 'package:flowingpod/core/models/equalizer_curve.dart';
 import 'package:flowingpod/core/models/equalizer_preset.dart';
 import 'package:flowingpod/core/utils/formatters.dart';
 import 'package:flowingpod/state/effects_controller.dart';
@@ -41,11 +40,6 @@ class EffectsPage extends ConsumerWidget {
             onSelected: controller.selectPreset,
           ),
           SectionHeader(title: '频段', action: null),
-          _ResponseCurve(
-            capabilities: state.bandLayout,
-            curve: settings.curve,
-            enabled: settings.equalizerEnabled,
-          ),
           _BandEditor(
             capabilities: state.bandLayout,
             gains: state.bandGains,
@@ -63,7 +57,6 @@ class EffectsPage extends ConsumerWidget {
             value: settings.headroomEnabled,
             onChanged: controller.setHeadroomEnabled,
           ),
-          const Divider(height: 1),
           SwitchListTile(
             secondary: const Icon(Icons.volume_up_rounded),
             title: const Text('响度增强'),
@@ -75,7 +68,6 @@ class EffectsPage extends ConsumerWidget {
             enabled: settings.loudnessEnabled,
             onChanged: controller.setLoudnessGain,
           ),
-          const Divider(height: 1),
           ListTile(
             leading: const Icon(Icons.restart_alt_rounded),
             title: const Text('恢复默认'),
@@ -122,151 +114,6 @@ class _PresetPicker extends StatelessWidget {
   }
 }
 
-/// Draws the response the equalizer applies, with a marker on every band.
-class _ResponseCurve extends StatelessWidget {
-  const _ResponseCurve({
-    required this.capabilities,
-    required this.curve,
-    required this.enabled,
-  });
-
-  final EqualizerCapabilities capabilities;
-  final EqualizerCurve curve;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 200),
-        opacity: enabled ? 1 : 0.4,
-        child: Semantics(
-          label: '频响曲线',
-          child: SizedBox(
-            height: 112,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _ResponseCurvePainter(
-                capabilities: capabilities,
-                curve: curve,
-                lineColor: scheme.primary,
-                fillColor: scheme.primary.withValues(alpha: 0.14),
-                gridColor: scheme.outlineVariant,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ResponseCurvePainter extends CustomPainter {
-  const _ResponseCurvePainter({
-    required this.capabilities,
-    required this.curve,
-    required this.lineColor,
-    required this.fillColor,
-    required this.gridColor,
-  });
-
-  final EqualizerCapabilities capabilities;
-  final EqualizerCurve curve;
-  final Color lineColor;
-  final Color fillColor;
-  final Color gridColor;
-
-  /// Painted frequency bounds; bands outside them are drawn at the edges.
-  static const double _minFrequency = 20;
-  static const double _maxFrequency = 20000;
-
-  /// How many points the curve is sampled at between the bounds.
-  static const int _samples = 128;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bands = capabilities.bands;
-    final span = capabilities.maxDecibels - capabilities.minDecibels;
-    if (size.isEmpty || bands.isEmpty || span <= 0) return;
-
-    double x(double hertz) =>
-        size.width *
-        (math.log(hertz.clamp(_minFrequency, _maxFrequency) / _minFrequency) /
-            math.log(_maxFrequency / _minFrequency));
-    double y(double decibels) =>
-        size.height *
-        (1 -
-            (decibels.clamp(
-                      capabilities.minDecibels,
-                      capabilities.maxDecibels,
-                    ) -
-                    capabilities.minDecibels) /
-                span);
-
-    final gridPaint = Paint()
-      ..color = gridColor
-      ..strokeWidth = 1;
-    // Guide line per band, then the neutral 0 dB line on top of them.
-    for (final band in bands) {
-      final bandX = x(band.centerFrequency);
-      canvas.drawLine(Offset(bandX, 0), Offset(bandX, size.height), gridPaint);
-    }
-    final zeroY = y(0);
-    canvas.drawLine(Offset(0, zeroY), Offset(size.width, zeroY), gridPaint);
-
-    final curvePath = Path();
-    final fillPath = Path();
-    for (var i = 0; i < _samples; i++) {
-      final hertz =
-          _minFrequency *
-          math.pow(_maxFrequency / _minFrequency, i / (_samples - 1));
-      final point = Offset(x(hertz), y(curve.gainAt(hertz)));
-      if (i == 0) {
-        curvePath.moveTo(point.dx, point.dy);
-        fillPath
-          ..moveTo(point.dx, zeroY)
-          ..lineTo(point.dx, point.dy);
-      } else {
-        curvePath.lineTo(point.dx, point.dy);
-        fillPath.lineTo(point.dx, point.dy);
-      }
-    }
-    fillPath
-      ..lineTo(size.width, zeroY)
-      ..close();
-
-    canvas.drawPath(fillPath, Paint()..color = fillColor);
-    canvas.drawPath(
-      curvePath,
-      Paint()
-        ..color = lineColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-
-    final dotPaint = Paint()..color = lineColor;
-    for (final band in bands) {
-      canvas.drawCircle(
-        Offset(x(band.centerFrequency), y(curve.gainAt(band.centerFrequency))),
-        3,
-        dotPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ResponseCurvePainter oldDelegate) =>
-      oldDelegate.curve != curve ||
-      oldDelegate.capabilities != capabilities ||
-      oldDelegate.lineColor != lineColor ||
-      oldDelegate.fillColor != fillColor ||
-      oldDelegate.gridColor != gridColor;
-}
-
 class _BandEditor extends StatelessWidget {
   const _BandEditor({
     required this.capabilities,
@@ -286,7 +133,8 @@ class _BandEditor extends StatelessWidget {
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     // Five bands spread over the full width; a ten-band layout gets a
     // scrollable editor so each slider keeps a usable size.
-    const minBandWidth = 44.0;
+    const minBandWidth = 48.0;
+    const sliderGap = 8.0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final bandWidth = math.max(
@@ -307,22 +155,27 @@ class _BandEditor extends StatelessWidget {
                     child: Column(
                       children: [
                         Expanded(
-                          child: RotatedBox(
-                            quarterTurns: 3,
-                            child: Slider(
-                              min: capabilities.minDecibels,
-                              max: capabilities.maxDecibels,
-                              // Half-decibel steps keep the labels readable.
-                              divisions:
-                                  ((capabilities.maxDecibels -
-                                              capabilities.minDecibels) *
-                                          2)
-                                      .round(),
-                              label: Formatters.decibels(gains[index]),
-                              value: gains[index],
-                              onChanged: enabled
-                                  ? (gain) => onChanged(index, gain)
-                                  : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: sliderGap / 2,
+                            ),
+                            child: RotatedBox(
+                              quarterTurns: 3,
+                              child: Slider(
+                                min: capabilities.minDecibels,
+                                max: capabilities.maxDecibels,
+                                // Half-decibel steps keep the labels readable.
+                                divisions:
+                                    ((capabilities.maxDecibels -
+                                                capabilities.minDecibels) *
+                                            2)
+                                        .round(),
+                                label: Formatters.decibels(gains[index]),
+                                value: gains[index],
+                                onChanged: enabled
+                                    ? (gain) => onChanged(index, gain)
+                                    : null,
+                              ),
                             ),
                           ),
                         ),

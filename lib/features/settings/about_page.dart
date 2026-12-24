@@ -29,6 +29,7 @@ class AboutPage extends ConsumerWidget {
             title: const Text('FlowingPod'),
             subtitle: Text('版本 $version'),
           ),
+          const Divider(height: 1),
           ListTile(
             leading: const Icon(Icons.system_update_rounded),
             title: const Text('检查更新'),
