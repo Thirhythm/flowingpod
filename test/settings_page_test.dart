@@ -105,6 +105,11 @@ AppThemeMode? _themeDropdownValue(WidgetTester tester) => tester
     )
     .value;
 
+Future<void> _openCategory(WidgetTester tester, String title) async {
+  await tester.tap(find.widgetWithText(ListTile, title));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -128,6 +133,7 @@ void main() {
     final prefs = await _freshPrefs();
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '播放');
 
     final switchTile = find.widgetWithText(SwitchListTile, '点击曲目后自动打开播放器');
     expect(tester.widget<SwitchListTile>(switchTile).value, isFalse);
@@ -142,6 +148,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '播放');
 
     expect(
       tester
@@ -157,6 +164,7 @@ void main() {
     final prefs = await _freshPrefs();
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '显示');
 
     final switchTile = find.widgetWithText(SwitchListTile, '动态取色');
     expect(tester.widget<SwitchListTile>(switchTile).value, isFalse);
@@ -172,6 +180,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '显示');
 
     expect(
       tester
@@ -181,21 +190,16 @@ void main() {
     );
   });
 
-  testWidgets('音量均衡 defaults to off, sits above 显示模式 and is persisted', (
-    tester,
-  ) async {
+  testWidgets('音量均衡 defaults to off and is persisted', (tester) async {
     final prefs = await _freshPrefs();
     _effects = _FakeEffects();
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '播放');
 
     final switchTile = find.widgetWithText(SwitchListTile, '音量均衡');
     expect(tester.widget<SwitchListTile>(switchTile).value, isFalse);
     expect(SettingsRepository(prefs).loadVolumeLeveling(), isFalse);
-    expect(
-      tester.getTopLeft(find.text('音量均衡')).dy,
-      lessThan(tester.getTopLeft(find.text('显示模式')).dy),
-    );
 
     await tester.tap(switchTile);
     await tester.pumpAndSettle();
@@ -208,6 +212,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '播放');
 
     expect(
       tester
@@ -217,24 +222,20 @@ void main() {
     );
   });
 
-  testWidgets('the download folder sits below 音量均衡 and is persisted', (
-    tester,
-  ) async {
+  testWidgets('the download folder is persisted', (tester) async {
     final prefs = await _freshPrefs();
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '下载与缓存');
 
     expect(find.text('下载路径'), findsOneWidget);
     expect(find.text(StoragePaths.defaultMusicDirectory), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('音量均衡')).dy,
-      lessThan(tester.getTopLeft(find.text('下载路径')).dy),
-    );
 
     await SettingsRepository(prefs).setDownloadDirectory('/sdcard/Download');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '下载与缓存');
 
     expect(find.text('/sdcard/Download'), findsOneWidget);
   });
@@ -256,6 +257,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openCategory(tester, '下载与缓存');
 
     expect(find.text('最大缓存大小'), findsOneWidget);
     expect(find.text('512 MB'), findsOneWidget);
@@ -276,6 +278,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openCategory(tester, '下载与缓存');
 
     expect(find.text('1.0 KB'), findsOneWidget);
 
@@ -295,6 +298,7 @@ void main() {
     final prefs = await _freshPrefs();
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '显示');
 
     expect(_themeDropdownValue(tester), AppThemeMode.system);
 
@@ -311,6 +315,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(_wrap(prefs, const SettingsPage()));
     await tester.pumpAndSettle();
+    await _openCategory(tester, '显示');
 
     expect(_themeDropdownValue(tester), AppThemeMode.dark);
   });
@@ -324,10 +329,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsPage), findsOneWidget);
-    expect(find.text('点击曲目后自动打开播放器'), findsOneWidget);
+    expect(find.text('播放'), findsOneWidget);
+    expect(find.text('显示'), findsOneWidget);
+    expect(find.text('下载与缓存'), findsOneWidget);
 
-    await tester.tap(find.text('关于'));
-    await tester.pumpAndSettle();
+    await _openCategory(tester, '关于');
 
     expect(find.byType(AboutPage), findsOneWidget);
   });
