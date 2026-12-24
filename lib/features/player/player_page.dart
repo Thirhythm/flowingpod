@@ -49,6 +49,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(''),
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         actions: [
           if (showLyric && !track.isNetease)
             _SubtitlePicker(
