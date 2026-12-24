@@ -72,7 +72,11 @@ class BiliAudioService extends BaseAudioHandler
       ),
       _player.errorStream.listen(_onPlaybackError),
       _player.processingStateStream.listen(_onProcessingState),
-      _player.playingStream.listen((_) => _emit()),
+      _player.playingStream.listen((playing) {
+        if (!playing && _trackLoaded) unawaited(_persistPosition());
+        _emit();
+      }),
+      _player.positionStream.listen(_onPlayerPosition),
       // Audio effects attach to the session, which is created (and may change)
       // after playback starts.
       _player.androidAudioSessionIdStream.distinct().listen((sessionId) {
@@ -82,11 +86,20 @@ class BiliAudioService extends BaseAudioHandler
       }),
     ]);
     unawaited(_syncVolumeLeveling());
+    _positionSaveTimer = Timer.periodic(
+      _positionSaveInterval,
+      (_) => _savePositionPeriodically(),
+    );
   }
 
   static const String _queueKey = 'player_queue_v1';
   static const String _indexKey = 'player_index_v1';
   static const String _modeKey = 'player_mode_v1';
+  static const String _positionKey = 'player_position_v1';
+
+  /// How often the playing position is written to disk, so a killed process
+  /// loses at most this much progress.
+  static const Duration _positionSaveInterval = Duration(seconds: 3);
 
   /// Native loudness leveling effect, created on the player's audio session.
   static const MethodChannel _volumeLevelingChannel = MethodChannel(
@@ -256,6 +269,8 @@ class BiliAudioService extends BaseAudioHandler
 
   final StreamController<PlayerState> _stateController =
       StreamController<PlayerState>.broadcast();
+  final StreamController<Duration> _positionController =
+      StreamController<Duration>.broadcast();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   List<MediaTrack> _queue = [];
@@ -270,6 +285,17 @@ class BiliAudioService extends BaseAudioHandler
   bool _disposed = false;
   PlayerState _lastState = const PlayerState();
 
+  /// Position last emitted to the UI; while nothing is loaded it holds the
+  /// position restored from the previous session.
+  Duration _latestPosition = Duration.zero;
+
+  /// Saved progress of the restored track, consumed by the first load.
+  Duration _restoredPosition = Duration.zero;
+  String? _restoredTrackId;
+
+  /// Periodically persists the playing position.
+  Timer? _positionSaveTimer;
+
   // --- Public state -------------------------------------------------------
 
   /// Stream of UI state (queue, index, mode, playing, …).
@@ -277,7 +303,22 @@ class BiliAudioService extends BaseAudioHandler
 
   /// Fine grained position stream, kept separate to avoid rebuilding the whole
   /// UI several times per second.
-  Stream<Duration> get positionStream => _player.positionStream;
+  Stream<Duration> get positionStream {
+    StreamSubscription<Duration>? subscription;
+    late final StreamController<Duration> controller;
+    controller = StreamController<Duration>(
+      onListen: () {
+        controller.add(_latestPosition);
+        subscription = _positionController.stream.listen(
+          controller.add,
+          onError: controller.addError,
+          onDone: controller.close,
+        );
+      },
+      onCancel: () => subscription?.cancel(),
+    );
+    return controller.stream;
+  }
 
   Stream<Duration?> get durationStream => _player.durationStream;
 
@@ -325,6 +366,8 @@ class BiliAudioService extends BaseAudioHandler
     _duration = currentTrack?.duration ?? Duration.zero;
     _error = null;
     _autoRetries = 0;
+    _clearRestoredPosition();
+    _updatePosition(Duration.zero);
     _rebuildShuffleOrder(lead: _currentIndex >= 0 ? _currentIndex : null);
     _broadcastQueue();
     final track = currentTrack;
@@ -335,6 +378,7 @@ class BiliAudioService extends BaseAudioHandler
     }
     unawaited(_persistQueue());
     unawaited(_persistIndex());
+    unawaited(_persistPosition(Duration.zero));
     _emit();
 
     if (autoPlay && track != null) {
@@ -471,6 +515,11 @@ class BiliAudioService extends BaseAudioHandler
     _broadcastQueue();
     unawaited(_persistQueue());
     unawaited(_persistIndex());
+    if (removesCurrent) {
+      _clearRestoredPosition();
+      _updatePosition(Duration.zero);
+      unawaited(_persistPosition(Duration.zero));
+    }
     _emit();
     if (removesCurrent) await _loadCurrent();
   }
@@ -492,15 +541,21 @@ class BiliAudioService extends BaseAudioHandler
     _cancelBufferWatchdog();
     _duration = Duration.zero;
     _error = null;
+    _clearRestoredPosition();
+    _updatePosition(Duration.zero);
     _broadcastQueue();
     mediaItem.add(null);
     await _prefs.remove(_queueKey);
     await _prefs.remove(_indexKey);
+    await _prefs.remove(_positionKey);
     playbackState.add(_buildPlaybackState());
     _emit();
   }
 
   Future<void> dispose() async {
+    _positionSaveTimer?.cancel();
+    _positionSaveTimer = null;
+    await savePlaybackProgress();
     _disposed = true;
     _loadToken++;
     _cancelBufferWatchdog();
@@ -514,6 +569,7 @@ class BiliAudioService extends BaseAudioHandler
     } catch (_) {
       // Missing on non-Android platforms.
     }
+    await _positionController.close();
     await _stateController.close();
   }
 
@@ -538,10 +594,27 @@ class BiliAudioService extends BaseAudioHandler
   }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() async {
+    await _player.pause();
+    if (_trackLoaded) await _persistPosition();
+  }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) async {
+    final safe = position < Duration.zero ? Duration.zero : position;
+    if (!_trackLoaded) {
+      final track = currentTrack;
+      if (track == null) return;
+      _restoredPosition = safe;
+      _restoredTrackId = track.id;
+      _updatePosition(safe);
+      await _persistPosition(safe);
+      return;
+    }
+    await _player.seek(safe);
+    _updatePosition(safe);
+    await _persistPosition(safe);
+  }
 
   @override
   Future<void> skipToNext() => _playNext();
@@ -556,6 +629,8 @@ class BiliAudioService extends BaseAudioHandler
   Future<void> stop() async {
     await _player.stop();
     await _player.seek(Duration.zero);
+    _updatePosition(Duration.zero);
+    await _persistPosition(Duration.zero);
     _emit();
   }
 
@@ -921,7 +996,13 @@ class BiliAudioService extends BaseAudioHandler
 
     final token = ++_loadToken;
     _loading = true;
+    _trackLoaded = false;
     if (resetRetries) _autoRetries = 0;
+    _updatePosition(
+      initialPosition > Duration.zero
+          ? initialPosition
+          : _pendingRestoredPosition(),
+    );
     // Candidate URLs always describe the entry being loaded, never the
     // previous one, so stall/error recovery cannot act on stale sources.
     _candidateUrls = const [];
@@ -982,12 +1063,18 @@ class BiliAudioService extends BaseAudioHandler
         if (token != _loadToken) return;
       }
 
-      if (initialPosition > Duration.zero) {
-        await _player.seek(initialPosition);
+      var startPosition = initialPosition;
+      if (startPosition <= Duration.zero) {
+        startPosition = _pendingRestoredPosition();
+      }
+      if (startPosition > Duration.zero) {
+        await _player.seek(startPosition);
         if (token != _loadToken) return;
       }
 
+      _clearRestoredPosition();
       _trackLoaded = true;
+      _updatePosition(startPosition);
 
       if (_duration <= Duration.zero) {
         _duration = _player.duration ?? Duration.zero;
@@ -996,6 +1083,7 @@ class BiliAudioService extends BaseAudioHandler
       _broadcastMediaItem(resolved, _duration);
       if (queueChanged) unawaited(_persistQueue());
       unawaited(_persistIndex());
+      unawaited(_persistPosition(startPosition));
       _emit();
       playbackState.add(_buildPlaybackState());
 
@@ -1318,6 +1406,9 @@ class BiliAudioService extends BaseAudioHandler
   Future<void> _playAt(int index) async {
     if (index < 0 || index >= _queue.length) return;
     _currentIndex = index;
+    _clearRestoredPosition();
+    _updatePosition(Duration.zero);
+    unawaited(_persistPosition(Duration.zero));
     _emit();
     await _loadCurrent();
   }
@@ -1325,8 +1416,7 @@ class BiliAudioService extends BaseAudioHandler
   Future<void> _playNext() async {
     if (_queue.isEmpty) return;
     if (_queue.length == 1) {
-      await _player.seek(Duration.zero);
-      await _resume();
+      await _restartCurrent();
       return;
     }
     final index = _nextIndex();
@@ -1340,10 +1430,18 @@ class BiliAudioService extends BaseAudioHandler
     if (index == null || index == _currentIndex) {
       // Nothing plays before the current entry (start of a sequential queue or
       // a one-entry queue), so restart it instead of doing nothing.
-      await _player.seek(Duration.zero);
+      await _restartCurrent();
       return;
     }
     await _playAt(index);
+  }
+
+  Future<void> _restartCurrent() async {
+    _clearRestoredPosition();
+    _updatePosition(Duration.zero);
+    await _player.seek(Duration.zero);
+    await _persistPosition(Duration.zero);
+    await _resume();
   }
 
   int? _nextIndex() {
@@ -1386,6 +1484,8 @@ class BiliAudioService extends BaseAudioHandler
     switch (_mode) {
       case PlayMode.singleLoop:
         await _player.seek(Duration.zero);
+        _updatePosition(Duration.zero);
+        await _persistPosition(Duration.zero);
         await _player.play();
       case PlayMode.sequential:
         if (_currentIndex + 1 < _queue.length) {
@@ -1394,6 +1494,8 @@ class BiliAudioService extends BaseAudioHandler
           // End of the queue: stop cleanly so a later `play` restarts it.
           await _player.pause();
           await _player.seek(Duration.zero);
+          _updatePosition(Duration.zero);
+          await _persistPosition(Duration.zero);
           _emit();
         }
       case PlayMode.listLoop:
@@ -1623,8 +1725,8 @@ class BiliAudioService extends BaseAudioHandler
     androidCompactActionIndices: const [0, 1, 2],
     processingState: _mapProcessingState(_player.processingState),
     playing: _player.playing,
-    updatePosition: _player.position,
-    bufferedPosition: _player.bufferedPosition,
+    updatePosition: _trackLoaded ? _player.position : _latestPosition,
+    bufferedPosition: _trackLoaded ? _player.bufferedPosition : Duration.zero,
     speed: _player.speed,
     queueIndex: _currentIndex >= 0 ? _currentIndex : null,
   );
@@ -1664,6 +1766,11 @@ class BiliAudioService extends BaseAudioHandler
         ? savedIndex
         : (_queue.isEmpty ? -1 : 0);
     _duration = currentTrack?.duration ?? Duration.zero;
+    _restoredPosition = _loadSavedPosition(currentTrack);
+    _restoredTrackId = _restoredPosition > Duration.zero
+        ? currentTrack?.id
+        : null;
+    _latestPosition = _restoredPosition;
     _rebuildShuffleOrder(lead: _currentIndex >= 0 ? _currentIndex : null);
     _broadcastQueue();
 
@@ -1671,6 +1778,76 @@ class BiliAudioService extends BaseAudioHandler
     if (track != null) _broadcastMediaItem(track, _duration);
     playbackState.add(_buildPlaybackState());
     _lastState = state;
+  }
+
+  /// Reads the position saved for [track], discarding entries left by another
+  /// track or positions beyond the track's duration.
+  Duration _loadSavedPosition(MediaTrack? track) {
+    if (track == null) return Duration.zero;
+    final raw = _prefs.getString(_positionKey);
+    if (raw == null || raw.isEmpty) return Duration.zero;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return Duration.zero;
+      if (decoded['trackId'] != track.id) return Duration.zero;
+      final millis = decoded['positionMs'];
+      if (millis is! num || millis <= 0) return Duration.zero;
+      final position = Duration(milliseconds: millis.toInt());
+      if (_duration > Duration.zero && position >= _duration) {
+        return Duration.zero;
+      }
+      return position;
+    } on FormatException {
+      return Duration.zero;
+    }
+  }
+
+  Duration _pendingRestoredPosition() {
+    final track = currentTrack;
+    if (track == null || _restoredTrackId != track.id) return Duration.zero;
+    return _restoredPosition;
+  }
+
+  void _clearRestoredPosition() {
+    _restoredPosition = Duration.zero;
+    _restoredTrackId = null;
+  }
+
+  void _onPlayerPosition(Duration position) {
+    if (_disposed || !_trackLoaded) return;
+    _updatePosition(position);
+  }
+
+  void _updatePosition(Duration position) {
+    final safe = position < Duration.zero ? Duration.zero : position;
+    _latestPosition = safe;
+    if (!_positionController.isClosed) _positionController.add(safe);
+  }
+
+  void _savePositionPeriodically() {
+    if (_disposed || !_trackLoaded || !_player.playing) return;
+    unawaited(_persistPosition());
+  }
+
+  /// Persists the current track's progress; called when the app leaves the
+  /// foreground so progress survives the process being killed.
+  Future<void> savePlaybackProgress() {
+    if (currentTrack == null) return Future<void>.value();
+    return _persistPosition(_trackLoaded ? _player.position : _latestPosition);
+  }
+
+  Future<void> _persistPosition([Duration? position]) async {
+    final track = currentTrack;
+    if (track == null) return;
+    final value = position ?? (_trackLoaded ? _player.position : _latestPosition);
+    final safe = value < Duration.zero ? Duration.zero : value;
+    await _prefs.setString(
+      _positionKey,
+      jsonEncode({
+        'trackId': track.id,
+        'positionMs': safe.inMilliseconds,
+      }),
+    );
   }
 
   Future<void> _persistQueue() async {

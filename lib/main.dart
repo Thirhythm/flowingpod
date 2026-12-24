@@ -55,6 +55,8 @@ Future<void> main() async {
     ),
   );
 
+  WidgetsBinding.instance.addObserver(_PlaybackProgressSaver(audioService));
+
   runApp(
     ProviderScope(
       overrides: [
@@ -68,4 +70,20 @@ Future<void> main() async {
       child: const FlowingPodApp(),
     ),
   );
+}
+
+/// Saves playback progress whenever the app leaves the foreground, so the
+/// position survives the process being killed while backgrounded.
+class _PlaybackProgressSaver with WidgetsBindingObserver {
+  _PlaybackProgressSaver(this._service);
+
+  final BiliAudioService _service;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_service.savePlaybackProgress());
+    }
+  }
 }
