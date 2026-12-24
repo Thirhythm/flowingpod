@@ -142,7 +142,7 @@ class _LoggedIn extends StatelessWidget {
                 children: [
                   _Tag(text: 'LV${user.level}'),
                   if (user.isVip) const _Tag(text: '大会员'),
-                  _Tag(text: '硬币 ${user.coins.toStringAsFixed(0)}'),
+                  _Tag(text: '硬币 ${user.coins.floor()}'),
                 ],
               ),
               if (user.follower != null) ...[
